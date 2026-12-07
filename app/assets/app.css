@@ -145,3 +145,12 @@ tbody tr:hover {background:#f4faf9;}
 .badge-info {background:#e1efff;color:#164a86;}.badge-neutral {background:#edf0f3;color:#425568;}
 .notice {border-radius:9px;}.lead {max-width:1000px;}
 @media(max-width:760px){.container{width:calc(100% - 24px)}.panel{padding:15px}.site-header{padding:15px}nav{gap:4px}nav a{padding:6px}.table-wrap table{min-width:680px}}
+
+.form-hint { grid-column: 1 / -1; font-size: 13px; color: #47636b; margin: 0; padding: 9px 12px; background: #eaf5f3; border-radius: 8px; }
+
+/* Entrega Día 3: criterios observables para V3, legibilidad y foco accesible */
+.filter-check { display:flex; align-items:center; gap:.55rem; min-height:44px; font-size:13px; }
+.filter-check input[type=checkbox] { width:18px; height:18px; min-height:18px; accent-color:#08776d; }
+:focus-visible { outline:3px solid #2ba98f; outline-offset:2px; }
+.notice-error { color:#7f1d1d; }
+@media print { nav,button,.secondary-button {display:none} body{background:white} .panel{box-shadow:none} }

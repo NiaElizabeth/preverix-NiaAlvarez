@@ -1,57 +1,62 @@
-# PREVERIX · PMV para Minera Las Bambas
+# PREVERIX — Nia Alvarez · Entrega Día 3
 
-- **Estudiante:** Nia Elizabeth Alvarez Calagua
-- **Curso:** Inteligencia Artificial · VI Ciclo · 2026-II · Universidad Nacional de Cañete (UNDC)
+**Ingeniería de Sistemas · UNDC · Inteligencia Artificial · 2026-II**
+**Caso:** proveedor de rejillas, plataformas y tuberías FRP/PRFV que estudia a **Minera Las Bambas** para planificar su entrada comercial. La RFQ futura es un objetivo, no una compra ni una solicitud recibida.
 
-PREVERIX es un PMV de inteligencia comercial B2B para un proveedor de productos FRP/PRFV (rejillas, plataformas y tuberías) orientado a Minera Las Bambas. Esta entrega implementa cuatro pantallas para la ficha de expediente, el directorio, el detalle de evidencia y el registro/corrección de afirmaciones. No contacta a terceros ni simula una solicitud de cotización recibida.
+## Alcance exacto del Día 3
 
-El PMV mantiene sus seis componentes definidos en D0; esta entrega cubre el núcleo del Día 3 y no implementa todavía el extractor Gemini, el auditor MCP ni el agente estratega n8n.
+Aplicación **PHP 8 + MySQL/MariaDB (XAMPP)**, HTML, CSS y JavaScript **sin frameworks** y sin IA en ejecución. Cuatro pantallas:
+
+| Pantalla | Dirección | Qué se comprueba |
+| --- | --- | --- |
+| P1 Expediente | `app/expediente.php` | Crear y editar cliente, país, oferta, objetivo; matriz de nueve celdas |
+| P2 Directorio | `app/directorio.php` | Filtrar cargos/personas por familia, nivel, estado, vigencia y registros sin titular/sin cargo |
+| P3 Evidencia | `app/detalle.php` | Títulos originales y traducciones, enlaces, fechas, atributos, historial |
+| P4 Afirmaciones | `app/afirmacion.php` | Fuente obligatoria, nuevo dato, corrección con versiones |
+
+Los registros identificados `DEMO-` son **ficticios** y no representan personal, cargos o vínculos reales de Minera Las Bambas. Los hechos reales proceden exclusivamente de fuentes públicas registradas, nunca de inferencias sobre trabajadores. No hay correos ni teléfonos personales.
+
+## Instalación LIMPIA para una computadora sin PREVERIX
+
+1. Iniciar **Apache** y **MySQL** en XAMPP. Comprobar que PHP tenga PDO MySQL habilitado.
+2. Extraer el ZIP completo en una carpeta de trabajo (no ejecutar dentro del ZIP).
+3. Abrir PowerShell en esa carpeta y ejecutar `powershell -ExecutionPolicy Bypass -File .\INSTALAR.ps1`.
+4. El instalador solo acepta una base nueva y `C:\xampp\htdocs\preverix-dia3` inexistente; **no sobrescribe datos previos**.
+5. Abrir `http://localhost/preverix-dia3/app/`.
+6. Consultar `database/verificar.sql` desde phpMyAdmin o el cliente MySQL y revisar los resultados.
+
+**Instalación manual:** importar `database/schema.sql` (crea `preverix_dia3`) y `database/seed.sql` en ese orden; copiar la carpeta `app/` a `C:\xampp\htdocs\preverix-dia3\app`; copiar `app/config.example.php` como `app/config.php` y completar la conexión local. **Nunca publicar `config.php`.**
+
+## Actualización SEGURA para la instalación que ya funciona
+
+Desde el ZIP extraído: `powershell -ExecutionPolicy Bypass -File .\ACTUALIZAR.ps1`. Este script **no ejecuta SQL ni borra la base**, revisa sintaxis PHP, guarda respaldo de la aplicación fuera de `htdocs`, copia PHP/CSS/JS y mantiene `app/config.php`. Abrir la app y presionar `Ctrl+F5`.
+
+> No volver a ejecutar `INSTALAR.ps1` ni importar el seed sobre la base que ya funciona. Si se hicieron correcciones de datos desde P4, reimportar el seed puede alterar su demostración.
+
+## Datos semilla esperados y demostración
+
+**6 fuentes** (3 páginas oficiales MMG y 3 DEMO), **10 cargos**, **8 personas DEMO**, **8 vínculos**, **25 afirmaciones**, **9 celdas**, **1 expediente**, **6 acciones R01 pendientes**. Las siete etiquetas de evidencia y las tres vigencias deben estar representadas. Ejecuta `database/verificar.sql`: incluye conteos y búsquedas de sujetos con fuente de tipo incompatible. Los conteos de una base viva pueden ser mayores después de pruebas de registro.
+
+**Fuentes oficiales registradas** (todas de un mismo origen corporativo, por tanto no constituyen corroboración independiente):
+
+- https://www.mmg.com/operations/las-bambas/
+- https://www.mmg.com/investors/reports-and-presentations/las-bambas-sustainability-report-2024/
+- https://www.mmg.com/investors/reports-and-presentations/las-bambas-outlook-investors-trip-on-may-2025/
+
+## Rúbrica: cinco verificaciones V1–V5
+
+Sigue `docs/pruebas-dia3.md` y `docs/guion-video-dia3.md`. Para V1, un formulario sin fuente debe rechazar el envío; el INSERT con `fuente_id = NULL` también debe fallar en la base. Para V4, crea/corrige **desde P4**, luego abre el historial en P3 o consulta la versión. No sustituir pruebas en vivo por capturas.
 
 ## Documentación del proyecto
 
-- [Documento Base D0](docs/D0.pdf)
-- [Validación y trazabilidad](docs/validacion.md)
-- [ADR-001: Cumplimiento de INV-1](docs/adr/ADR-001-cumplimiento-inv1-fuente-obligatoria.md)
-- [ADR-002: Servidor MCP de solo lectura](docs/adr/ADR-002-servidor-mcp-python-solo-lectura.md)
-- [Producto](.kiro/steering/product.md)
-- [Tecnología](.kiro/steering/tech.md)
-- [Estructura](.kiro/steering/structure.md)
-- [Reglas e invariantes](.kiro/steering/reglas-preverix.md)
-- [Requisitos](.kiro/specs/preverix-pmv/requirements.md)
-- [Diseño](.kiro/specs/preverix-pmv/design.md)
-- [Tareas](.kiro/specs/preverix-pmv/tasks.md)
+- [Pruebas y SQL](docs/pruebas-dia3.md)
+- [Guion del video de máximo 3 minutos](docs/guion-video-dia3.md)
+- [Bitácora Día 3, cinco bloques](docs/bitacora-dia3.md)
+- [D0](docs/D0.pdf), [requisitos](.kiro/specs/preverix-pmv/requirements.md), [diseño](.kiro/specs/preverix-pmv/design.md), [tareas](.kiro/specs/preverix-pmv/tasks.md)
+- [Validación](docs/validacion.md), [ADR-001](docs/adr/ADR-001-cumplimiento-inv1-fuente-obligatoria.md), [ADR-002](docs/adr/ADR-002-servidor-mcp-python-solo-lectura.md)
 
-## Requisitos
+## Seguridad y límites
 
-- XAMPP con Apache, PHP 8 y MariaDB/MySQL.
-- PDO con el controlador `pdo_mysql`.
-- El esquema actual de `database/schema.sql`.
+La app utiliza PDO y sentencias preparadas, y las credenciales se guardan en `app/config.php` (ignorado por Git). Mantener la app solo en un entorno de demostración local. La función de corrección del esquema usa triggers de MySQL para archivar versiones: la aplicación actualiza la proyección `afirmacion` y el trigger inserta el historial. Este punto tiene **una diferencia de implementación respecto a la redacción literal de INV-6**, que solicita insertar explícitamente una nueva versión, aunque los historiales resultantes sean comprobables; revisar con el docente antes de calificarlo como cumplimiento pleno.
 
-## Instalación local
-
-1. Coloca el repositorio en `C:\xampp\htdocs\preverix`.
-2. Inicia Apache y MariaDB/MySQL desde el panel de XAMPP.
-3. En phpMyAdmin, importa `database/schema.sql`. El archivo crea/selecciona la base `preverix`.
-4. Importa `database/seed.sql` en la base `preverix`.
-5. Copia `app\config.example.php` como `app\config.php`. Ajusta host, puerto, usuario y clave para tu instalación local. `app\config.php` está ignorado por Git y no debe subirse.
-6. Abre `http://localhost/preverix/app/` en el navegador.
-
-La semilla registra fuentes oficiales consultadas, el caso hipotético y ocho personas DEMO sin vínculos con Minera Las Bambas. El trigger del expediente crea la versión inicial y sus nueve celdas. No se cargan cargos ni relaciones laborales del cliente sin evidencia oficial suficiente.
-
-## Pantallas
-
-- `app/expediente.php`: crea/edita la ficha, anexa decisiones y muestra la matriz.
-- `app/directorio.php`: filtros tabulares para cargos y personas.
-- `app/detalle.php`: evidencia y versiones del sujeto seleccionado.
-- `app/afirmacion.php`: registro/correccion con fuente oficial obligatoria.
-
-La aplicación no permite cambiar R00 a R01 porque los estados «Confirmado por el cliente» y «Vigente con evidencia» exigidos por R-09.2 no están en los ENUM actuales del esquema. Tampoco ofrece `corroborado`: la tabla solo vincula una fuente por afirmación y no puede probar independencia.
-
-## Alcance y validacion
-
-No se ejecutaron `schema.sql` ni `seed.sql` en la base de XAMPP. La compatibilidad visual y la conexión PDO deben verificarse en el entorno local después de configurar `app/config.php`.
-
-La semilla no cumple todos los mínimos numéricos de la rúbrica del Día 3: faltan cargos, vínculos, 25 afirmaciones y seis acciones, porque producirlos para Minera Las Bambas sin fuentes oficiales implicaría inventar evidencia o relaciones. Los motivos y conflictos con los documentos están descritos en [docs/bitacora-dia3.md](docs/bitacora-dia3.md).
-
-## Revisión de cierre Día 3 (copia corregida)
-La instalación nueva usa `preverix_dia3` para preservar la base `preverix` anterior. No ejecutar la migración 003 sobre la base existente. Desde la carpeta extraída, con Apache y MariaDB activos, ejecutar `powershell -ExecutionPolicy Bypass -File .\INSTALAR.ps1` (asume root local sin contraseña, puerto 3306). Alternativamente importar schema.sql y seed.sql en una base nueva y copiar config.example.php a config.php. Ejecutar verificar.sql y revisar conteos. URL: http://localhost/preverix-dia3/app/. Las afirmaciones DEMO usan fuentes DEMO; la confirmación y corroboración simuladas no constituyen hechos reales. La sección de alcance anterior corresponde a la revisión previa y queda superada por este cambio de código, pendiente de pruebas locales.
+El documento oficial evalúa también **el video y la publicación en Padlet**. Un ZIP no puede demostrar esos pasos ni garantizar 20/20 por sí solo.

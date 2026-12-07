@@ -16,6 +16,8 @@ $family = isset($_GET['familia']) && is_string($_GET['familia']) ? $_GET['famili
 $level = isset($_GET['nivel']) && is_string($_GET['nivel']) ? $_GET['nivel'] : '';
 $state = isset($_GET['estado']) && is_string($_GET['estado']) ? $_GET['estado'] : '';
 $validity = isset($_GET['vigencia']) && is_string($_GET['vigencia']) ? $_GET['vigencia'] : '';
+$onlyWithoutHolder = ($_GET['sin_titular'] ?? '') === '1';
+$onlyWithoutCargo = ($_GET['sin_cargo'] ?? '') === '1';
 if (!in_array($family, $families, true)) {
     $family = '';
 }
@@ -38,6 +40,9 @@ if ($family !== '') {
 if ($level !== '') {
     $conditions[] = 'c.nivel = :level';
     $cargoParams['level'] = $level;
+}
+if ($onlyWithoutHolder) {
+    $conditions[] = 'NOT EXISTS (SELECT 1 FROM vinculo AS vx WHERE vx.cargo_id = c.id)';
 }
 $evidenceSql = evidence_filter_clause('COALESCE(c.codigo_demo,c.titulo_original)', $state, $validity, 'cargo', $cargoParams);
 $conditionSql = $conditions === [] ? '' : ' AND ' . implode(' AND ', $conditions);
@@ -77,12 +82,14 @@ $cargos = $cargoStatement->fetchAll();
 
 $personParams = [];
 $personEvidenceSql = evidence_filter_clause('p.id', $state, $validity, 'persona', $personParams);
+$personNoCargoSql = $onlyWithoutCargo ? ' AND NOT EXISTS (SELECT 1 FROM vinculo vx WHERE vx.persona_id=p.id AND vx.cargo_id IS NOT NULL)' : '';
 $personSql = "
     SELECT p.id, p.nombre_ficticio, (SELECT GROUP_CONCAT(c.titulo_original) FROM vinculo v JOIN cargo c ON c.id=v.cargo_id WHERE v.persona_id=p.id) AS cargos, (SELECT a.estado_evidencia FROM afirmacion a WHERE a.sujeto=p.id ORDER BY a.id DESC LIMIT 1) AS evidencia, (SELECT a.vigencia FROM afirmacion a WHERE a.sujeto=p.id ORDER BY a.id DESC LIMIT 1) AS vigencia
     FROM persona AS p
     WHERE p.es_simulada = TRUE
       AND p.id LIKE 'DEMO-PERSONA-%'
       {$personEvidenceSql}
+      {$personNoCargoSql}
     ORDER BY p.id";
 $personStatement = $pdo->prepare($personSql);
 $personStatement->execute($personParams);
@@ -118,9 +125,11 @@ page_start('Directorio');
                 <?php foreach ($validities as $option): ?><option value="<?= e($option) ?>" <?= $validity === $option ? 'selected' : '' ?>><?= e(label_value($option)) ?></option><?php endforeach; ?>
             </select>
         </label>
+        <label class="filter-check"><input type="checkbox" name="sin_titular" value="1" <?= $onlyWithoutHolder ? 'checked' : '' ?>> Solo cargos sin titular</label>
+        <label class="filter-check"><input type="checkbox" name="sin_cargo" value="1" <?= $onlyWithoutCargo ? 'checked' : '' ?>> Solo personas sin cargo</label>
         <button type="submit">Aplicar filtros</button><a class="secondary-button" href="directorio.php">Limpiar filtros</a>
     </form>
-    <p class="muted">Los filtros de familia y nivel aplican a cargos. Los filtros de estado y vigencia exigen una afirmacion asociada al sujeto exacto.</p>
+    <p class="muted">Familia, nivel y «sin titular» se aplican a cargos; «sin cargo» a personas. Estado y vigencia filtran por la afirmación más reciente del sujeto.</p>
 </section>
 
 <section class="panel">

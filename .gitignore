@@ -223,7 +223,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-/backups/
 /app/config.php
+/backups/
 *.bak
-
+.env

@@ -33,6 +33,25 @@ $subjectRows = $pdo->query(
      ORDER BY sujeto"
 )->fetchAll();
 $subjects = array_column($subjectRows, 'sujeto');
+// Etiquetas legibles sin cambiar el valor real del identificador en MySQL.
+$subjectLabels = [];
+foreach ($pdo->query("SELECT codigo_demo, titulo_original, titulo_traduccion FROM cargo WHERE codigo_demo IS NOT NULL") as $cargoLabel) {
+    $spanishName = $cargoLabel['titulo_traduccion'] ?: $cargoLabel['titulo_original'];
+    $subjectLabels[$cargoLabel['codigo_demo']] = 'Cargo simulado: ' . $spanishName . ' (' . $cargoLabel['codigo_demo'] . ')';
+}
+foreach ($pdo->query("SELECT id FROM persona WHERE es_simulada = TRUE") as $personLabel) {
+    $subjectLabels[$personLabel['id']] = 'Persona simulada (' . $personLabel['id'] . ')';
+}
+foreach ($subjects as $subjectLabel) {
+    if (!isset($subjectLabels[$subjectLabel]) && str_starts_with($subjectLabel, 'DEMO-')) {
+        $subjectLabels[$subjectLabel] = 'Registro simulado (' . $subjectLabel . ')';
+    }
+}
+$sourceLabels = [
+    'https://www.mmg.com/operations/las-bambas/' => 'MMG · Operaciones de Las Bambas',
+    'https://www.mmg.com/investors/reports-and-presentations/las-bambas-sustainability-report-2024/' => 'MMG · Informe de sostenibilidad 2024',
+    'https://www.mmg.com/investors/reports-and-presentations/las-bambas-outlook-investors-trip-on-may-2025/' => 'MMG · Presentación para inversionistas, mayo de 2025',
+];
 
 $queryId = isset($_GET['id']) && is_string($_GET['id']) ? trim($_GET['id']) : '';
 $postedId = post_value('afirmacion_id');
@@ -46,7 +65,7 @@ if ($assertionId > 0) {
         $errors[] = 'No se encontro la afirmacion que se desea corregir.';
     } elseif (!in_array($current['sujeto'], $subjects, true)) {
         $current = null;
-        $errors[] = 'La afirmacion no pertenece a una organizacion o cargo documentado de Minera Las Bambas.';
+        $errors[] = 'No se encontró un sujeto permitido para esta afirmación.';
     }
 }
 
@@ -79,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     foreach ($sourceRows as $src) { if ((int)$src['id']===(int)$sourceId && (($src['tipo_fuente']==='demo') !== str_starts_with($form['sujeto'],'DEMO-'))) $errors[]='La fuente debe corresponder al tipo de sujeto.'; }
     if (!in_array($form['sujeto'], $subjects, true)) {
-        $errors[] = 'El sujeto debe ser la organizacion objetivo o un cargo documentado de Minera Las Bambas.';
+        $errors[] = 'Selecciona un sujeto existente: organización objetivo o registro DEMO.';
     }
     foreach (['sujeto' => 500, 'atributo' => 500, 'valor' => 1000] as $field => $limit) {
         if ($form[$field] === '' || strlen($form[$field]) > $limit) {
@@ -157,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (isset($_GET['saved'])) {
-    $notice = 'Afirmacion guardada. Si fue una correccion, el trigger del esquema crea la version nueva y archiva la anterior.';
+    $notice = 'Afirmación guardada. Consulta el historial inferior: una corrección debe mostrar una versión nueva como vigente y las anteriores como históricas.';
     $statement = $pdo->prepare('SELECT * FROM afirmacion WHERE id = :id');
     $statement->execute(['id' => $assertionId]);
     $current = $statement->fetch() ?: null;
@@ -176,7 +195,7 @@ if ($notice !== '') {
 }
 ?>
 <div class="notice notice-warning">
-    Las fuentes DEMO solo se usan para sujetos DEMO. La cita literal real debe comprobarse.
+    Las fuentes DEMO se usan exclusivamente con registros simulados. Las citas de fuentes oficiales deben verificarse en el enlace original.
     La corroboración requiere dos orígenes independientes; no declares confirmación real sin evidencia.
 </div>
 <section class="panel">
@@ -188,16 +207,17 @@ if ($notice !== '') {
                 <option value="">Selecciona una fuente</option>
                 <?php foreach ($sourceRows as $source): ?>
                     <option value="<?= e($source['id']) ?>" <?= (string) $source['id'] === $form['fuente_id'] ? 'selected' : '' ?>>
-                        <?= e($source['enlace'] ?? $source['codigo_demo']) ?> (dato <?= e($source['fecha_dato']) ?>; consulta <?= e($source['fecha_consulta']) ?>)
+                        <?= e($source['tipo_fuente'] === 'oficial' ? '[OFICIAL] ' . ($sourceLabels[$source['enlace']] ?? 'Fuente oficial') : '[SIMULADA] ' . $source['codigo_demo']) ?> · dato: <?= e($source['fecha_dato'] ?: 'sin fecha publicada') ?> · consulta: <?= e($source['fecha_consulta']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
         </label>
+        <p class="form-hint span-2">Las fuentes OFICIALES documentan información pública de Las Bambas. Las fuentes SIMULADAS solo sirven para probar el sistema. Los identificadores DEMO no representan empleados reales.</p>
         <label>Sujeto
             <select name="sujeto" required>
                 <option value="">Selecciona un sujeto documentado</option>
                 <?php foreach ($subjects as $subject): ?>
-                    <option value="<?= e($subject) ?>" <?= $form['sujeto'] === $subject ? 'selected' : '' ?>><?= e($subject) ?></option>
+                    <option value="<?= e($subject) ?>" <?= $form['sujeto'] === $subject ? 'selected' : '' ?>><?= e($subjectLabels[$subject] ?? $subject) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>

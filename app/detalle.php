@@ -79,9 +79,9 @@ if ($entity !== null && $type === 'cargo'): ?>
     <section class="panel">
         <h2>Datos del cargo</h2><?php if ($entity['es_simulado']): ?><span class="badge badge-demo">Simulado</span><?php endif; ?>
         <dl class="detail-list">
-            <dt>Titulo original</dt><dd><?= e($entity['titulo_original']) ?></dd>
+            <dt>Título original (sin modificar)</dt><dd><?= e($entity['titulo_original']) ?></dd>
             <dt>Idioma</dt><dd><?= e($entity['idioma']) ?></dd>
-            <dt>Traduccion</dt><dd><?= e($entity['titulo_traduccion'] ?? 'No registrada') ?></dd>
+            <dt>Traducción al español</dt><dd><?= e($entity['titulo_traduccion'] ?? 'No registrada') ?></dd>
             <dt>Familia</dt><dd><?= e($entity['familia'] ?? 'Sin clasificar') ?></dd>
             <dt>Nivel</dt><dd><?= e($entity['nivel'] ?? 'Sin clasificar') ?></dd>
             <dt>Organizacion de la sede</dt><dd><?= e($entity['razon_social'] ?? 'No especificada') ?></dd>

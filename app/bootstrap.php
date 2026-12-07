@@ -81,7 +81,7 @@ function page_start(string $title): void
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' · PREVERIX</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=3"></head><body>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=20"></head><body>';
     echo '<header class="site-header"><a class="brand" href="index.php"><span class="brand-mark">P</span><span>PREVERIX<small>Inteligencia comercial · Evidencias</small></span></a>';
     echo '<nav aria-label="Navegacion principal">';
     echo '<a href="expediente.php">Expediente</a><a href="directorio.php">Directorio</a>';
