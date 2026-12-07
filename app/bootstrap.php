@@ -1,0 +1,138 @@
+<?php
+declare(strict_types=1);
+
+session_start();
+
+$configPath = __DIR__ . '/config.php';
+if (!is_file($configPath)) {
+    http_response_code(500);
+    exit('Falta app/config.php. Copia app/config.example.php y configura la conexion local.');
+}
+
+$config = require $configPath;
+if (!is_array($config) || !isset($config['db']) || !is_array($config['db'])) {
+    throw new RuntimeException('La configuracion local de la base de datos no es valida.');
+}
+
+$db = $config['db'];
+foreach (['host', 'port', 'database', 'username', 'password', 'charset'] as $requiredKey) {
+    if (!array_key_exists($requiredKey, $db)) {
+        throw new RuntimeException('Falta el valor de configuracion DB: ' . $requiredKey);
+    }
+}
+
+$dsn = sprintf(
+    'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+    $db['host'],
+    (int) $db['port'],
+    $db['database'],
+    $db['charset']
+);
+
+$pdo = new PDO($dsn, $db['username'], $db['password'], [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_EMULATE_PREPARES => false,
+]);
+
+function e(mixed $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function post_value(string $key): string
+{
+    $value = $_POST[$key] ?? '';
+    return is_string($value) ? trim($value) : '';
+}
+
+function csrf_is_valid(): bool
+{
+    $submitted = $_POST['csrf_token'] ?? '';
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    return is_string($submitted)
+        && is_string($sessionToken)
+        && $submitted !== ''
+        && hash_equals($sessionToken, $submitted);
+}
+
+function csrf_field(): void
+{
+    if (!isset($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    echo '<input type="hidden" name="csrf_token" value="' . e($_SESSION['csrf_token']) . '">';
+}
+
+function render_errors(array $errors): void
+{
+    if ($errors === []) {
+        return;
+    }
+    echo '<div class="notice notice-error" role="alert"><strong>Revisa lo siguiente:</strong><ul>';
+    foreach ($errors as $error) {
+        echo '<li>' . e($error) . '</li>';
+    }
+    echo '</ul></div>';
+}
+
+function page_start(string $title): void
+{
+    echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
+    echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<title>' . e($title) . ' · PREVERIX</title>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=3"></head><body>';
+    echo '<header class="site-header"><a class="brand" href="index.php"><span class="brand-mark">P</span><span>PREVERIX<small>Inteligencia comercial · Evidencias</small></span></a>';
+    echo '<nav aria-label="Navegacion principal">';
+    echo '<a href="expediente.php">Expediente</a><a href="directorio.php">Directorio</a>';
+    echo '<a href="detalle.php">Detalle con evidencia</a><a href="afirmacion.php">Afirmaciones</a>';
+    echo '</nav></header><main class="container"><h1>' . e($title) . '</h1>';
+}
+
+function page_end(): void
+{
+    echo '</main><footer class="site-footer">PREVERIX · evidencia trazable · sin contacto automatico</footer>';
+    echo '<script src="assets/app.js" defer></script></body></html>';
+}
+
+function date_is_valid(string $value): bool
+{
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        return false;
+    }
+    return checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4));
+}
+
+function evidence_filter_clause(
+    string $subjectExpression,
+    string $state,
+    string $validity,
+    string $prefix,
+    array &$params
+): string {
+    $conditions = [];
+    if ($state !== '') {
+        $key = $prefix . '_state';
+        $conditions[] = 'a_filter.estado_evidencia = :' . $key;
+        $params[$key] = $state;
+    }
+    if ($validity !== '') {
+        $key = $prefix . '_validity';
+        $conditions[] = 'a_filter.vigencia = :' . $key;
+        $params[$key] = $validity;
+    }
+    if ($conditions === []) {
+        return '';
+    }
+    return ' AND EXISTS (SELECT 1 FROM afirmacion AS a_filter WHERE a_filter.sujeto = '
+        . $subjectExpression . ' AND a_filter.id = (SELECT MAX(a_latest.id) FROM afirmacion a_latest WHERE a_latest.sujeto = ' . $subjectExpression . ') AND ' . implode(' AND ', $conditions) . ')';
+}
+
+function label_value(mixed $value): string {
+    $map = ['confirmado_por_el_cliente'=>'Confirmado por el cliente','declarado_por_el_profesional'=>'Declarado por el profesional','corroborado_por_fuentes_independientes'=>'Corroborado por fuentes independientes','reportado_por_tercero'=>'Reportado por tercero','sugerido_por_preverix'=>'Sugerido por PREVERIX','pendiente_o_en_conflicto'=>'Pendiente o en conflicto','validado_por_el_usuario'=>'Validado por el usuario','vigente_con_evidencia'=>'Vigente con evidencia','vigencia_pendiente'=>'Vigencia pendiente','historico'=>'Histórico','vigente'=>'Vigente'];
+    return implode(' · ', array_map(fn($v)=>$map[$v] ?? ucfirst(str_replace('_',' ',$v)), explode(' · ', (string)($value ?? 'Sin evidencia'))));
+}
+function evidence_badge(mixed $value): string {
+    $class = match($value) { 'confirmado_por_el_cliente','validado_por_el_usuario'=>'badge-confirmed', 'sugerido_por_preverix','pendiente_o_en_conflicto'=>'badge-demo', 'corroborado_por_fuentes_independientes'=>'badge-info', default=>'badge-neutral' };
+    return '<span class="badge '.$class.'">'.e(label_value($value)).'</span>';
+}
