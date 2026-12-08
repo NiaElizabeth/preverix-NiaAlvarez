@@ -100,3 +100,13 @@ La tabla interna mysql.db presento corrupcion.
 Se realizo respaldo de PREVERIX y reparacion de la tabla.
 Se otorgaron permisos SELECT individuales por tabla.
 La conexion y las herramientas MCP funcionaron posteriormente.
+
+## Verificacion final E3
+
+El detalle del cargo Comprador Senior de Bienes muestra
+las cinco afirmaciones: titulo, sede Lima y tres funciones.
+Todas conservan fuente DEMO-F-C, cita literal y estado
+Reportado por tercero.
+
+Veredicto final de asociacion: APROBADO.
+Pruebas automatizadas: 32 aprobadas, 0 fallidas.

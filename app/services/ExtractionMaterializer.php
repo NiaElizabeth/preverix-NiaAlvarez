@@ -45,6 +45,7 @@ final class ExtractionMaterializer
 
         $cargoPlans = [];
         $cargoAliases = [];
+        $cargoSubjectKeys = [];
         $personPlans = [];
         $organizationPlans = [];
         $assignments = [];
@@ -94,7 +95,7 @@ final class ExtractionMaterializer
             $literal = $candidate['texto_literal'];
 
             if ($candidate['sujeto_tipo'] === 'cargo'
-                && in_array($candidate['atributo'], ['familia', 'nivel'], true)) {
+                && in_array($candidate['atributo'], ['familia', 'nivel', 'sede', 'funcion'], true)) {
                 $cargoAttributeClaims[] = $claim;
                 continue;
             }
@@ -127,6 +128,7 @@ final class ExtractionMaterializer
                 }
                 $this->addAlias($cargoAliases, $subject, $key);
                 $this->addAlias($cargoAliases, $candidate['valor'], $key);
+                $this->addAlias($cargoSubjectKeys, $subject, $key);
                 $assignments[] = $this->assignment($claim, 'cargo', $key);
                 continue;
             }
@@ -154,21 +156,26 @@ final class ExtractionMaterializer
 
         foreach ($cargoAttributeClaims as $claim) {
             $candidate = $claim['candidate'];
-            if (!$this->containsPhrase($candidate['texto_literal'], $candidate['valor'])) {
+            if ($candidate['es_inferencia']
+                || !$this->containsPhrase($candidate['texto_literal'], $candidate['valor'])) {
                 continue;
             }
             $alias = self::normalize($candidate['sujeto']);
-            $keys = array_values(array_unique($cargoAliases[$alias] ?? []));
+            $keys = array_values(array_unique($cargoSubjectKeys[$alias] ?? []));
+            if ($keys === []) {
+                $keys = array_values(array_unique($cargoAliases[$alias] ?? []));
+            }
             if (count($keys) === 1) {
                 $key = $keys[0];
-                $allowed = $candidate['atributo'] === 'familia'
-                    ? self::FAMILIES
-                    : self::LEVELS;
-                if (in_array($candidate['valor'], $allowed, true)) {
+                if ($candidate['atributo'] === 'familia' || $candidate['atributo'] === 'nivel') {
+                    $allowed = $candidate['atributo'] === 'familia' ? self::FAMILIES : self::LEVELS;
+                    if (!in_array($candidate['valor'], $allowed, true)) {
+                        continue;
+                    }
                     $field = $candidate['atributo'];
                     $cargoPlans[$key][$field] = $candidate['valor'];
-                    $assignments[] = $this->assignment($claim, 'cargo', $key);
                 }
+                $assignments[] = $this->assignment($claim, 'cargo', $key);
             }
         }
 

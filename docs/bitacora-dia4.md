@@ -151,3 +151,12 @@ Evidencias y resultados detallados en docs/pruebas-dia4.md.
 - Total: 31 aprobadas y 0 fallidas.
 
 Validacion realizada el 7 de diciembre de 2026.
+
+## Correccion final de E3
+
+- Se corrigio ExtractionMaterializer.php para asociar sede y funciones al cargo mediante sujeto original y fuente.
+- Se recuperaron las cinco afirmaciones del cargo sin repetir Gemini.
+- Se verificaron visualmente las afirmaciones 51 a 55.
+- Se agrego una prueba de regresion.
+- Resultado final: 32 pruebas aprobadas, 0 fallidas.
+- Se normalizaron las cabeceras de los prompts versionados.

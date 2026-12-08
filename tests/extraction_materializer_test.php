@@ -91,6 +91,61 @@ $check('applies family and level regardless of candidate order', static function
     $expect($plan['cargos'][0]['nivel'] === 'Profesional', 'No se asoció el nivel.');
 });
 
+$check('associates literal site and function assertions by original cargo subject', static function () use (
+    $materializer,
+    $candidate,
+    $claim,
+    $expect
+): void {
+    $originalSubject = 'Comprador Sénior de Bienes';
+    $site = $candidate([
+        'sujeto' => $originalSubject,
+        'atributo' => 'sede',
+        'valor' => 'Lima',
+        'texto_literal' => 'Lima',
+        'traduccion_es' => null,
+    ]);
+    $function = $candidate([
+        'sujeto' => $originalSubject,
+        'atributo' => 'funcion',
+        'valor' => 'gestiona contratos',
+        'texto_literal' => 'gestiona contratos',
+        'traduccion_es' => null,
+    ]);
+    $title = $candidate([
+        'sujeto' => 'Cargo del perfil profesional',
+        'atributo' => 'titulo',
+        'valor' => $originalSubject,
+        'texto_literal' => 'El cargo es Comprador Sénior de Bienes',
+    ]);
+    $unmatched = $candidate([
+        'sujeto' => 'Otro cargo sin afirmación de título',
+        'atributo' => 'sede',
+        'valor' => 'Lima',
+        'texto_literal' => 'Lima',
+        'traduccion_es' => null,
+    ]);
+
+    $plan = $materializer->plan(12, true, [
+        $claim($site, 'confirmado_por_el_cliente', 51),
+        $claim($function, 'confirmado_por_el_cliente', 52),
+        $claim($unmatched, 'confirmado_por_el_cliente', 53),
+        $claim($title, 'confirmado_por_el_cliente', 54),
+        $claim($title, 'confirmado_por_el_cliente', 55),
+    ], []);
+    $cargoKey = $plan['cargos'][0]['key'];
+    $assignments = [];
+    foreach ($plan['entity_assignments'] as $assignment) {
+        $assignments[$assignment['entity_row_id']] = $assignment;
+    }
+
+    $expect(count($plan['cargos']) === 1, 'Las afirmaciones de atributos no deben crear cargos.');
+    $expect(($assignments[51]['entity_key'] ?? null) === $cargoKey, 'La sede no se asoció al cargo de mismo sujeto original.');
+    $expect(($assignments[52]['entity_key'] ?? null) === $cargoKey, 'La función no se asoció al cargo de mismo sujeto original.');
+    $expect(!isset($assignments[53]), 'No se debe asociar un atributo si no existe un título del mismo sujeto.');
+    $expect($plan['personas'] === [] && $plan['vinculos'] === [], 'La asociación no debe crear personas ni vínculos.');
+});
+
 $check('does not turn past experience into a cargo', static function () use (
     $materializer,
     $candidate,
