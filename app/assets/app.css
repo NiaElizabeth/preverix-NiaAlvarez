@@ -148,6 +148,18 @@ tbody tr:hover {background:#f4faf9;}
 
 .form-hint { grid-column: 1 / -1; font-size: 13px; color: #47636b; margin: 0; padding: 9px 12px; background: #eaf5f3; border-radius: 8px; }
 
+.extraction-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; }
+.extraction-stat { padding:1rem; border:1px solid var(--line); border-radius:10px; background:#f8fbfb; }
+.extraction-stat strong { display:block; font-size:1.55rem; }
+.extraction-list { display:grid; gap:.75rem; }
+.extraction-item { padding:1rem; border:1px solid var(--line); border-radius:10px; background:#fff; }
+.extraction-item h3 { margin:.1rem 0 .45rem; font-size:1rem; }
+.extraction-item blockquote { margin:.75rem 0 0; padding:.65rem .85rem; border-left:3px solid var(--blue); background:#f5f9fa; white-space:pre-wrap; overflow-wrap:anywhere; }
+.source-preview { margin:.25rem 0 0; }
+.source-preview pre, .extraction-item pre { max-height:24rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.processing-status { margin:.5rem 0; color:var(--blue-dark); font-weight:650; }
+.extraction-form textarea { min-height:16rem; }
+
 /* Entrega Día 3: criterios observables para V3, legibilidad y foco accesible */
 .filter-check { display:flex; align-items:center; gap:.55rem; min-height:44px; font-size:13px; }
 .filter-check input[type=checkbox] { width:18px; height:18px; min-height:18px; accent-color:#08776d; }

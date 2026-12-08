@@ -88,9 +88,9 @@ flowchart TB
 
 ### Componente 2: Base de evidencias (MySQL + PHP)
 
-- `fuente_registrar(tipo_fuente, codigo_demo?, enlace?, fecha_dato, fecha_consulta)` → exige URL a fuentes oficiales y, para fuentes simuladas, un código único `DEMO-` sin URL; conserva ambas fechas (INV-4, R-06).
-- `afirmacion_guardar(sujeto, atributo, valor, texto_literal, fuente_id, estado_evidencia, vigencia, ...)` → FK `fuente_id` obligatoria y fuente oficial con URL; `texto_literal` obligatorio; una inferencia sin cita se marca `sugerido_por_preverix` y no cuenta para cerrar R00 (INV-1, R-01, R-04).
-- `afirmacion_corregir(afirmacion_id, ...)` → nueva versión en `afirmacion_version`; la versión anterior cambia `estado_version` a `historico`, sin alterar su `vigencia` de evidencia (INV-6).
+- `fuente_registrar(tipo_fuente, codigo_demo?, procedencia?, enlace?, fecha_dato?, fecha_consulta)` → `fecha_consulta` es obligatoria y `fecha_dato` nullable; la naturaleza DEMO se conserva separada de la procedencia (`oficial_del_cliente`, `declaracion_del_profesional`, `tercero`), que puede permanecer NULL si no hay evidencia.
+- `afirmacion_guardar(sujeto, atributo, valor, texto_literal, fuente_id, estado_evidencia, vigencia, ...)` → fuente y cita obligatorias; las fuentes DEMO solo producen entidades con identificador DEMO. La procedencia se almacena separada de la clasificación de evidencia (INV-1, R-01, R-04).
+- `afirmacion_corregir(afirmacion_id, ...)` → inserta un snapshot `preparando` en `afirmacion_version`, archiva solo el estado de la versión anterior y activa la nueva en la misma transacción; no actualiza el contenido de `afirmacion` (INV-6).
 - Exportación de la base: incluye lista de vacíos declarados y nunca declara exhaustividad (R-08.2, R-08.4).
 
 ### Componente 3: Directorio y mapa (PHP)
@@ -107,7 +107,7 @@ flowchart TB
 - Entrada: `texto_fuente` (no vacío, textual) + `fuente_id` ya registrado (ver Contrato A).
 - Salida esperada: JSON con esquema estricto (ver abajo): cada afirmación atómica con `sujeto`, `atributo`, `valor`, `texto_literal` (cita textual presente en el texto), `estado_sugerido` (7 valores, por defecto `no_verificado`) y, cuando aplica, `cargo`, `persona`, `vinculo`.
 - Validación: esquema JSON antes de guardar; rechazo descriptivo sin guardar si no cumple (R-12.2); toda afirmación factual requiere una cita verificable (R-01, R-04).
-- Prevalidación del guardado: la fuente asociada debe estar registrada con `fecha_dato` y `fecha_consulta` obligatorias (R-01, R-06); las personas no publicadas exigen identificador `^DEMO-` y `nombre_ficticio` (R-07).
+- Prevalidación del guardado: la fuente asociada debe estar registrada y tener `fecha_consulta`; `fecha_dato` puede ser NULL. Una corrida DEMO genera identificadores DEMO; las personas no publicadas requieren `^DEMO-` y nombre ficticio (R-01, R-06, R-07).
 - **Regla anti-invención en el prompt de la extractora**: Gemini SOLO extrae afirmaciones textuales presentes en la fuente y conserva su cita; no inventa nombres, cargos, vínculos ni fechas. Una inferencia sin cita se marca como sugerencia y no se presenta como hecho (R-04).
 - INV-7: el texto fuente se delimita como dato; el prompt de sistema fija el mandato por separado y las instrucciones internas no se obedecen (R-03).
 
@@ -155,7 +155,7 @@ flowchart TB
                                     "required": ["enlace", "fecha_dato", "fecha_consulta"],
                                     "properties": {
                                       "enlace": { "type": "string", "format": "uri" },
-                                      "fecha_dato": { "type": "string", "format": "date" },
+                                      "fecha_dato": { "type": ["string", "null"], "format": "date" },
                                       "fecha_consulta": { "type": "string", "format": "date" }
                                     },
                                     "additionalProperties": false
@@ -691,16 +691,18 @@ erDiagram
     }
 ```
 
-### DDL principal (MySQL)
+### DDL de referencia Dia 3 (ampliado por la migracion Dia 4)
 
 ```sql
 CREATE TABLE fuente (
   id INT AUTO_INCREMENT PRIMARY KEY,
   tipo_fuente ENUM('oficial','demo') NOT NULL,
+  es_simulada BOOLEAN NOT NULL DEFAULT FALSE,
+  procedencia ENUM('oficial_del_cliente','declaracion_del_profesional','tercero') NULL,
   codigo_demo VARCHAR(64) NULL UNIQUE,
   enlace VARCHAR(2048) NULL,
   fecha_consulta DATE NOT NULL,           -- INV-4: obligatoria
-  fecha_dato DATE NOT NULL,               -- INV-4: obligatoria y distinta
+  fecha_dato DATE NULL,                   -- INV-4: dato de publicacion opcional
   CONSTRAINT chk_fuente_url CHECK (
     enlace IS NULL OR enlace REGEXP '^https?://[^[:space:]]+$'
   ),
@@ -711,7 +713,8 @@ CREATE TABLE fuente (
         AND CHAR_LENGTH(TRIM(codigo_demo)) > 5)
   ),
   CONSTRAINT chk_fuente_fechas CHECK (
-    fecha_dato <> '0000-00-00' AND fecha_consulta <> '0000-00-00'
+    (fecha_dato IS NULL OR fecha_dato <> '0000-00-00')
+    AND fecha_consulta <> '0000-00-00'
   )
 );
 
@@ -825,10 +828,12 @@ CREATE TABLE afirmacion_version (
   atributo VARCHAR(500) NOT NULL,
   valor VARCHAR(1000) NOT NULL,
   texto_literal TEXT NOT NULL,
+  es_simulada BOOLEAN NOT NULL DEFAULT FALSE,
+  tipo_afirmacion ENUM('hecho','experiencia') NOT NULL DEFAULT 'hecho',
   estado_evidencia ENUM('verificado_oficial','corroborado','no_verificado',
                         'sugerido_por_preverix','parcial','historico','sin_evidencia') NOT NULL,
   vigencia ENUM('vigente','historica','indeterminada') NOT NULL,
-  estado_version ENUM('vigente','historico') NOT NULL,
+  estado_version ENUM('vigente','historico','preparando') NOT NULL,
   creada_en DATETIME NOT NULL,
   FOREIGN KEY (afirmacion_id) REFERENCES afirmacion(id),
   FOREIGN KEY (fuente_id) REFERENCES fuente(id),
@@ -951,15 +956,26 @@ CREATE TABLE plan_accion_bloqueo (
 );
 ```
 
-El DDL implementable en `database/schema.sql` conserva snapshots completos de las afirmaciones y del expediente en las tablas de versión. `estado_version` distingue el ciclo de vida de una versión de `vigencia`, que conserva el estado temporal de la evidencia. Triggers generan la versión vigente al insertar, incrementan `version_actual` solo cuando cambia el contenido, archivan la versión anterior y anexan la siguiente dentro de la misma operación. Los triggers también verifican que las instantáneas coincidan con el registro padre, impiden crear números inconsistentes, no permiten archivar la versión actual y bloquean la modificación o eliminación del contenido histórico. Las decisiones también son de solo adición. Al insertar un expediente se crean sus nueve celdas (tres dimensiones por tres familias) en estado `pendiente`; solo se marca `vacio_declarado` si la búsqueda está completada, y la evidencia registrada requiere una afirmación vinculada.
+El modelo conserva snapshots completos de afirmaciones y expedientes. Desde la migración Dia 4, `afirmacion` conserva la identidad y el snapshot inicial legado; la versión vigente se obtiene desde `vista_afirmacion_actual`. Una corrección inserta una versión consecutiva `preparando`, cambia únicamente el estado de la previa a `historico` y activa la nueva como `vigente`, dentro de una transacción. Los triggers impiden cambios de contenido en `afirmacion` y en snapshots existentes; las versiones no se eliminan. La etapa `preparando` solo es transitoria y no debe quedar tras el commit. Al insertar un expediente se crean sus nueve celdas (tres dimensiones por tres familias) en estado `pendiente`; solo se marca `vacio_declarado` si la búsqueda está completada, y la evidencia registrada requiere una afirmación vinculada.
 
-Las fuentes distinguen `oficial` y `demo`: las oficiales requieren URL; las DEMO requieren un `codigo_demo` único con prefijo `DEMO-` y no admiten URL. Los registros de organizaciones, sedes, cargos, vínculos y personas públicas exigen fuente oficial. Las afirmaciones solo admiten fuentes oficiales con URL; una fuente DEMO no puede respaldar una afirmación. La vista también expone el tipo y el código de la fuente. El contenido de las fuentes no se edita; una corrección se registra como fuente nueva para preservar la referencia histórica. La etiqueta `oficial` y la sintaxis URL no verifican la propiedad del dominio: su autenticidad requiere revisión humana. El esquema no inventa enlaces ni registros.
+`fuente.tipo_fuente` se conserva por compatibilidad con Dia 3; `fuente.es_simulada` separa la naturaleza DEMO de `fuente.procedencia`, que es nullable y clasifica únicamente procedencias respaldadas. Las fuentes DEMO no requieren URL y heredan identificadores `DEMO-` en candidatos y afirmaciones. `extraccion_corrida`, `extraccion_entidad`, `extraccion_descarte` e `instruccion_incrustada` persisten la corrida, candidatos, descartes con regla VR y fragmentos no confiables detectados. `afirmacion_idempotencia` reserva una huella SHA-256 única de sujeto, atributo, valor y fuente; InnoDB serializa las reservas concurrentes. Experiencias se registran como afirmaciones `tipo_afirmacion='experiencia'` o candidatos `experiencia`, sin crear cargos ni vínculos actuales. Un candidato vacante puede tipificarse como cargo sin titular ni vínculo. No se asigna procedencia a fuentes previas sin evidencia.
 
 La ficha del expediente referencia el cliente mediante `cliente_organizacion_id` y guarda país y oferta; estos tres datos forman parte de cada snapshot de versión. Los campos `familia` y `nivel` de cargo usan exclusivamente las categorías de D0; `NULL` significa clasificación aún no documentada y evita inferirla a partir del título.
 
 La vista `vista_afirmacion_vigencia` calcula la etiqueta «Vigencia pendiente» al consultar, con `CURRENT_DATE > DATE_ADD(fecha_dato, INTERVAL 24 MONTH)`. La etiqueta es derivada y no se almacena como columna o estado.
 
-**Compatibilidad:** los `CHECK` usados aquí requieren MySQL 8.0.16 o posterior para ser aplicados. Triggers, `SIGNAL`, vistas, `ENUM`, claves foráneas e InnoDB tienen requisitos anteriores y no elevan ese mínimo. El servidor disponible en el XAMPP de desarrollo es MariaDB 10.4.32, no MySQL; la ejecución allí no demuestra compatibilidad con todas las distribuciones XAMPP ni sustituye una prueba en MySQL 8.0.16+.
+**Compatibilidad Día 4:** la migración usa sintaxis de MariaDB 10.4: InnoDB, `ENUM`, `CHECK`, triggers, `SIGNAL`, procedimientos almacenados, vistas y `SHA2`. No usa `JSON` como tipo obligatorio ni restricciones de índice parcial. Debe probarse primero en una copia con la misma versión de XAMPP; la compatibilidad aquí documentada no equivale a una ejecución funcional.
+
+### Enmiendas de Dia 4 (antes / después / motivo)
+
+| Antes | Después | Motivo |
+|---|---|---|
+| La corrección actualizaba `afirmacion` y triggers copiaban ese cambio a versiones. | La fila de `afirmacion` es inmutable; cada corrección inserta una versión sucesora y la vista expone la vigente. | Cumplimiento literal de INV-6, sin sobrescribir contenido histórico. |
+| `tipo_fuente` reunía oficial y demo, sin procedencia independiente. | Se conserva `tipo_fuente` por compatibilidad y se añaden `es_simulada` y `procedencia` nullable. | Separar simulación de fuente del origen declarado; no inventar clasificación retrospectiva. |
+| `fecha_dato` se documentaba como obligatoria en el diseño. | `fecha_dato` acepta NULL y `fecha_consulta` sigue obligatoria. | Aceptar fuentes sin fecha de publicación y conservar el momento de consulta. |
+| No había persistencia de corridas, descartes ni instrucciones incrustadas. | Tablas de corrida, entidad candidata, descarte con regla VR e instrucción detectada. | Trazabilidad verificable antes de implementar el extractor. |
+| La idempotencia dependía de consultas previas susceptibles a carrera. | Tabla de huellas SHA-256 con clave primaria única, reclamada en el trigger dentro de la transacción. | Evitar duplicados concurrentes por fuente y afirmación normalizada. |
+| Experiencia y vacantes podían interpretarse como cargos/vínculos vigentes. | Tipo `experiencia` separado; candidato `cargo` puede ser vacante sin persona ni vínculo. | Evitar inferir cargos actuales o relaciones laborales. |
 
 Cada acción del plan solo se considera accionable si `accion_afirmacion` contiene al menos una afirmación del tipo `existencia_area_interes` y otra de uno de los tipos `relacion_compra`, `relacion_especificacion_tecnica` o `relacion_recepcion`. Ambas afirmaciones requieren su propia fuente registrada (R-01, R-14.1).
 
@@ -977,7 +993,7 @@ Cada acción del plan solo se considera accionable si `accion_afirmacion` contie
 | `historico` | Estado de evidencia histórica; no indica el ciclo técnico de la versión, que se registra en `estado_version` |
 | `sin_evidencia` | Celda de matriz sin afirmación registrada; vacío declarado, no inexistencia |
 
-**«Vigencia pendiente» (R-13.5, ratificada por el equipo) no es un cuarto estado de vigencia.** Los tres valores del ENUM (`vigente`, `historica`, `indeterminada`) conservan su significado. Regla: se muestra la etiqueta «Vigencia pendiente» junto al valor de vigencia almacenado **si y solo si `CURRENT_DATE - fecha_dato > 24 meses`**, evaluada en cada consulta. No se almacena (no hay columna) ni modifica el ENUM (INV-5). Como `CURRENT_DATE ≥ fecha_consulta ≥ fecha_dato`, esta condición subsume la brecha de captura (`fecha_consulta - fecha_dato > 24 meses`) y además cubre el envejecimiento posterior: un dato capturado fresco (p. ej. `fecha_dato` 2025-01-15, `fecha_consulta` 2025-02-01) recibe la etiqueta en cualquier consulta posterior a 2027-01-15. Un dato ya añejo en captura (p. ej. `fecha_dato` 2024-05-01, `fecha_consulta` 2026-12-01) la recibe desde la primera consulta. `vigencia='historica'` describe la vigencia de la evidencia; el estado técnico de una versión anterior se conserva por separado en `estado_version='historico'` (INV-6). La re-verificación crea una nueva versión con nuevas fechas y conserva intactos los valores de la versión anterior. `fecha_dato` NULL es imposible en datos válidos (INV-4, DDL NOT NULL); una fila con NULL por carga directa se señala como error de integridad, sin etiqueta.
+**«Vigencia pendiente» (R-13.5, ratificada por el equipo) no es un cuarto estado de vigencia.** Los valores almacenados pertenecen al ENUM de vigencia de Dia 3. La etiqueta temporal se calcula en consulta cuando `fecha_dato` es NULL o han transcurrido más de 24 meses desde esa fecha; no modifica el estado guardado. `vigencia='historico'` describe la vigencia de la evidencia; el estado técnico de una versión anterior se conserva por separado en `estado_version='historico'` (INV-6). La re-verificación crea una nueva versión y conserva intacto el contenido anterior.
 
 ### Cobertura de invariantes por el modelo
 
@@ -986,7 +1002,7 @@ Cada acción del plan solo se considera accionable si `accion_afirmacion` contie
 | INV-1 | `afirmacion.fuente_id INT NOT NULL` con FK; las afirmaciones que respaldan una acción se vinculan mediante `accion_afirmacion` |
 | INV-2 | `cargo.titulo_original`, `cargo.idioma`, `cargo.titulo_traduccion` en campos separados |
 | INV-3 | `cargo` sin `persona_id` embebida; `persona` sin `cargo_id`; `vinculo` conecta organización, persona y cargo (cargo opcional, fechas opcionales) con su propia fuente |
-| INV-4 | `fuente.fecha_dato DATE NOT NULL` y `fuente.fecha_consulta DATE NOT NULL`, campos distintos |
+| INV-4 | `fuente.fecha_dato DATE NULL` y `fuente.fecha_consulta DATE NOT NULL`, campos distintos |
 | INV-5 | ENUM de 7 estados y 3 vigencias en afirmación y snapshot; `estado_version` separado de la vigencia de evidencia; render distinto para `sugerido_por_preverix` |
 | INV-6 | Versiones consecutivas, snapshot vigente coincidente con el padre, transición controlada a histórico, contenido histórico inmutable y `expediente_decision` de solo-anexar |
 | INV-7 | El texto viaja como dato en el prompt; el esquema validador no ejecuta contenido; sin código que interprete instrucciones del texto |
@@ -1016,9 +1032,9 @@ Una propiedad es una característica que debe cumplirse en todas las ejecuciones
 *For any* JSON válido de afirmaciones atómicas producido por la extractora, serializar y deserializar produce un objeto equivalente al original (parse(format(x)) == x).
 **Validates: Requirements 12.4**
 
-### Property 5: Fuentes con ambas fechas obligatorias
+### Property 5: Consulta obligatoria y fecha del dato opcional
 
-*For all* registro de fuente, si falta `fecha_dato` o `fecha_consulta` el registro se rechaza; ambas fechas se conservan separadas aunque `fecha_dato` sea anterior a `fecha_consulta`.
+*For all* registro de fuente, si falta `fecha_consulta` se rechaza; `fecha_dato` puede ser NULL y ambas columnas se conservan separadas.
 **Validates: Requirements 6.1, 6.2, 6.3**
 
 ### Property 6: Tipos de persona y privacidad
@@ -1055,8 +1071,8 @@ Una propiedad es una característica que debe cumplirse en todas las ejecuciones
 
 | Situación | Comportamiento del sistema |
 |---|---|
-| Falta `fecha_dato` o `fecha_consulta` | El registro de fuente se rechaza; ambas fechas son obligatorias (INV-4, R-06) |
-| `CURRENT_DATE - fecha_dato > 24 meses` en consulta | Se muestra la etiqueta «Vigencia pendiente» junto al valor de vigencia almacenado, evaluada en consulta con `CURRENT_DATE - fecha_dato > 24 meses`; el valor interno no cambia (INV-5) |
+| Falta `fecha_consulta` | El registro de fuente se rechaza; `fecha_dato` es nullable (INV-4, R-06) |
+| `fecha_dato` es NULL o han transcurrido más de 24 meses desde ella | Se muestra la etiqueta «Vigencia pendiente» junto al valor almacenado; el valor interno no cambia (INV-5) |
 | Afirmación sin URL de fuente asociada | Rechazo con motivo registrado y sin cambios en la base (INV-1, R-01) |
 | URL de afirmación no asociada a una fuente registrada | Bloqueo del guardado (INV-1, R-01) |
 | Afirmación sin `texto_literal` o con cita no presente en el texto fuente | Rechazo descriptivo sin guardar (anti-invención, R-01, R-04) |
@@ -1079,7 +1095,7 @@ Una propiedad es una característica que debe cumplirse en todas las ejecuciones
 
 Enfoque doble: pruebas de propiedades (PBT) para la lógica pura y pruebas de ejemplo/integración para los componentes externos. Biblioteca PBT sugerida para la lógica de validación en PHP: **Eris** (property-based testing para PHPUnit), mínimo 100 iteraciones por propiedad. Para el MCP en Python: **Hypothesis**.
 
-- **Propiedades (PBT, Eris/Hypothesis, ≥100 iteraciones)**: Properties 1-11 de este documento, sobre guardado condicionado por fuente, versionado, estados, serialización, ambas fechas obligatorias, privacidad, separación de entidades, texto no confiable, cita verificable, orígenes independientes y respaldo mínimo de acciones. Cada test se etiqueta: **Feature: preverix-pmv, Property N: texto**.
+- **Propiedades (PBT, Eris/Hypothesis, ≥100 iteraciones)**: Properties 1-11 de este documento, sobre guardado condicionado por fuente, versionado append-only, estados, serialización, fecha de consulta obligatoria con fecha del dato nullable, privacidad, separación de entidades, texto no confiable, cita verificable, orígenes independientes y respaldo mínimo de acciones. Cada test se etiqueta: **Feature: preverix-pmv, Property N: texto**.
 - **Ejemplos (PHPUnit)**: creación de expediente R00, avance a R01 sujeto al criterio documentado, rechazo de fuente sin cualquiera de las dos fechas, consultas a ambos lados del umbral de 24 meses (`CURRENT_DATE - fecha_dato`), rechazo de escritura en MCP y bloqueo de envío en n8n.
 - **Integración (1-3 ejemplos)**: llamada real a la API de Gemini con texto fuente limpio y con texto con instrucciones embebidas (verificar que no se obedecen); auditoría completa vía MCP; generación y exportación de un plan con referencias a fuentes.
 - **Smoke**: el servidor MCP arranca exponiendo las herramientas de lectura aprobadas por el ADR vigente; la app PHP levanta sobre XAMPP.

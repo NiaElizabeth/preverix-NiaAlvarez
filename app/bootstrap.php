@@ -81,10 +81,11 @@ function page_start(string $title): void
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' · PREVERIX</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=20"></head><body>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=21"></head><body>';
     echo '<header class="site-header"><a class="brand" href="index.php"><span class="brand-mark">P</span><span>PREVERIX<small>Inteligencia comercial · Evidencias</small></span></a>';
     echo '<nav aria-label="Navegacion principal">';
     echo '<a href="expediente.php">Expediente</a><a href="directorio.php">Directorio</a>';
+    echo '<a href="extraer.php">Extraer afirmaciones</a>';
     echo '<a href="detalle.php">Detalle con evidencia</a><a href="afirmacion.php">Afirmaciones</a>';
     echo '</nav></header><main class="container"><h1>' . e($title) . '</h1>';
 }
@@ -124,12 +125,12 @@ function evidence_filter_clause(
     if ($conditions === []) {
         return '';
     }
-    return ' AND EXISTS (SELECT 1 FROM afirmacion AS a_filter WHERE a_filter.sujeto = '
-        . $subjectExpression . ' AND a_filter.id = (SELECT MAX(a_latest.id) FROM afirmacion a_latest WHERE a_latest.sujeto = ' . $subjectExpression . ') AND ' . implode(' AND ', $conditions) . ')';
+    return ' AND EXISTS (SELECT 1 FROM vista_afirmacion_actual AS a_filter WHERE a_filter.sujeto = '
+        . $subjectExpression . ' AND a_filter.id = (SELECT MAX(a_latest.id) FROM vista_afirmacion_actual a_latest WHERE a_latest.sujeto = ' . $subjectExpression . ') AND ' . implode(' AND ', $conditions) . ')';
 }
 
 function label_value(mixed $value): string {
-    $map = ['confirmado_por_el_cliente'=>'Confirmado por el cliente','declarado_por_el_profesional'=>'Declarado por el profesional','corroborado_por_fuentes_independientes'=>'Corroborado por fuentes independientes','reportado_por_tercero'=>'Reportado por tercero','sugerido_por_preverix'=>'Sugerido por PREVERIX','pendiente_o_en_conflicto'=>'Pendiente o en conflicto','validado_por_el_usuario'=>'Validado por el usuario','vigente_con_evidencia'=>'Vigente con evidencia','vigencia_pendiente'=>'Vigencia pendiente','historico'=>'Histórico','vigente'=>'Vigente'];
+    $map = ['confirmado_por_el_cliente'=>'Confirmado por el cliente','declarado_por_el_profesional'=>'Declarado por el profesional','corroborado_por_fuentes_independientes'=>'Corroborado por fuentes independientes','reportado_por_tercero'=>'Reportado por tercero','sugerido_por_preverix'=>'Sugerido por PREVERIX','pendiente_o_en_conflicto'=>'Pendiente o en conflicto','validado_por_el_usuario'=>'Validado por el usuario','vigente_con_evidencia'=>'Vigente con evidencia','vigencia_pendiente'=>'Vigencia pendiente','historico'=>'Histórico','vigente'=>'Vigente','hecho'=>'Hecho','experiencia'=>'Experiencia'];
     return implode(' · ', array_map(fn($v)=>$map[$v] ?? ucfirst(str_replace('_',' ',$v)), explode(' · ', (string)($value ?? 'Sin evidencia'))));
 }
 function evidence_badge(mixed $value): string {

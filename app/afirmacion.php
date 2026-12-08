@@ -7,8 +7,9 @@ $errors = [];
 $notice = '';
 $states = ['confirmado_por_el_cliente','declarado_por_el_profesional','corroborado_por_fuentes_independientes','reportado_por_tercero','sugerido_por_preverix','pendiente_o_en_conflicto','validado_por_el_usuario'];
 $validities = ['vigente_con_evidencia','vigencia_pendiente','historico'];
+$assertionTypes = ['hecho', 'experiencia'];
 $sourceRows = $pdo->query(
-    "SELECT id, enlace, codigo_demo, tipo_fuente, fecha_dato, fecha_consulta
+    "SELECT id, enlace, codigo_demo, tipo_fuente, es_simulada, procedencia, fecha_dato, fecha_consulta
      FROM fuente
      WHERE tipo_fuente IN ('oficial','demo')
      ORDER BY enlace"
@@ -58,7 +59,7 @@ $postedId = post_value('afirmacion_id');
 $assertionId = ctype_digit($postedId) ? (int) $postedId : (ctype_digit($queryId) ? (int) $queryId : 0);
 $current = null;
 if ($assertionId > 0) {
-    $statement = $pdo->prepare('SELECT * FROM afirmacion WHERE id = :id');
+    $statement = $pdo->prepare('SELECT * FROM vista_afirmacion_actual WHERE id = :id');
     $statement->execute(['id' => $assertionId]);
     $current = $statement->fetch() ?: null;
     if ($current === null) {
@@ -77,6 +78,7 @@ $form = [
     'texto_literal' => $current['texto_literal'] ?? '',
     'estado_evidencia' => $current['estado_evidencia'] ?? 'pendiente_o_en_conflicto',
     'vigencia' => $current['vigencia'] ?? 'vigencia_pendiente',
+    'tipo_afirmacion' => $current['tipo_afirmacion'] ?? 'hecho',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -91,12 +93,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'texto_literal' => post_value('texto_literal'),
         'estado_evidencia' => post_value('estado_evidencia'),
         'vigencia' => post_value('vigencia'),
+        'tipo_afirmacion' => post_value('tipo_afirmacion'),
     ];
     $sourceId = filter_var($form['fuente_id'], FILTER_VALIDATE_INT);
     if ($sourceId === false || !in_array((int) $sourceId, $sourceIds, true)) {
         $errors[] = 'Selecciona una fuente existente; la fuente es obligatoria.';
     }
-    foreach ($sourceRows as $src) { if ((int)$src['id']===(int)$sourceId && (($src['tipo_fuente']==='demo') !== str_starts_with($form['sujeto'],'DEMO-'))) $errors[]='La fuente debe corresponder al tipo de sujeto.'; }
+    foreach ($sourceRows as $src) {
+        if ((int) $src['id'] === (int) $sourceId
+            && ((bool) $src['es_simulada'] !== str_starts_with($form['sujeto'], 'DEMO-'))) {
+            $errors[] = 'La identificación del sujeto debe corresponder a la naturaleza de la fuente.';
+        }
+    }
     if (!in_array($form['sujeto'], $subjects, true)) {
         $errors[] = 'Selecciona un sujeto existente: organización objetivo o registro DEMO.';
     }
@@ -118,6 +126,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!in_array($form['vigencia'], $validities, true)) {
         $errors[] = 'La vigencia no esta soportada por el esquema.';
     }
+    if (!in_array($form['tipo_afirmacion'], $assertionTypes, true)) {
+        $errors[] = 'El tipo de afirmacion no esta soportado por el esquema.';
+    }
     if ($assertionId > 0 && $current !== null && ($form['fuente_id'] !== (string)$current['fuente_id'] || $form['sujeto'] !== $current['sujeto'])) { $errors[] = 'Para cambiar sujeto o fuente registra una afirmación nueva.'; }
     if ($assertionId > 0 && $current === null) {
         $errors[] = 'No se puede corregir una afirmacion inexistente.';
@@ -127,29 +138,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             if ($assertionId > 0) {
-                $statement = $pdo->prepare(
-                    'UPDATE afirmacion
-                     SET fuente_id = :source, sujeto = :subject, atributo = :attribute,
-                         valor = :value, texto_literal = :literal,
-                         estado_evidencia = :evidence, vigencia = :validity
-                     WHERE id = :id'
-                );
-                $statement->execute([
-                    'source' => (int) $sourceId,
-                    'subject' => $form['sujeto'],
-                    'attribute' => $form['atributo'],
-                    'value' => $form['valor'],
-                    'literal' => $form['texto_literal'],
-                    'evidence' => $form['estado_evidencia'],
-                    'validity' => $form['vigencia'],
-                    'id' => $assertionId,
-                ]);
-                $savedId = $assertionId;
+                $lock = $pdo->prepare('SELECT id FROM afirmacion WHERE id = :id FOR UPDATE');
+                $lock->execute(['id' => $assertionId]);
+                if (!$lock->fetch()) {
+                    $pdo->rollBack();
+                    $errors[] = 'La afirmacion ya no existe; no se guardo la correccion.';
+                } else {
+                    $statement = $pdo->prepare(
+                        "SELECT numero_version
+                         FROM afirmacion_version
+                         WHERE afirmacion_id = :id AND estado_version = 'vigente'
+                         ORDER BY numero_version DESC
+                         LIMIT 1
+                         FOR UPDATE"
+                    );
+                    $statement->execute(['id' => $assertionId]);
+                    $currentVersion = $statement->fetchColumn();
+                    if ($currentVersion === false) {
+                        $pdo->rollBack();
+                        $errors[] = 'No existe una version vigente para corregir; no se guardo el cambio.';
+                    } else {
+                        $nextVersion = (int) $currentVersion + 1;
+                        $statement = $pdo->prepare(
+                            "INSERT INTO afirmacion_version
+                             (afirmacion_id, numero_version, fuente_id, sujeto, atributo, valor,
+                              texto_literal, estado_evidencia, vigencia, estado_version,
+                              tipo_afirmacion, extraccion_corrida_id)
+                             VALUES
+                             (:id, :version, :source, :subject, :attribute, :value,
+                              :literal, :evidence, :validity, 'preparando', :assertion_type, NULL)"
+                        );
+                        $statement->execute([
+                            'id' => $assertionId,
+                            'version' => $nextVersion,
+                            'source' => (int) $sourceId,
+                            'subject' => $form['sujeto'],
+                            'attribute' => $form['atributo'],
+                            'value' => $form['valor'],
+                            'literal' => $form['texto_literal'],
+                            'evidence' => $form['estado_evidencia'],
+                            'validity' => $form['vigencia'],
+                            'assertion_type' => $form['tipo_afirmacion'],
+                        ]);
+                        $statement = $pdo->prepare(
+                            "UPDATE afirmacion_version
+                             SET estado_version = 'historico'
+                             WHERE afirmacion_id = :id
+                               AND numero_version = :version
+                               AND estado_version = 'vigente'"
+                        );
+                        $statement->execute([
+                            'id' => $assertionId,
+                            'version' => (int) $currentVersion,
+                        ]);
+                        if ($statement->rowCount() !== 1) {
+                            throw new PDOException('No se pudo archivar exactamente la version anterior.');
+                        }
+                        $statement = $pdo->prepare(
+                            "UPDATE afirmacion_version
+                             SET estado_version = 'vigente'
+                             WHERE afirmacion_id = :id
+                               AND numero_version = :version
+                               AND estado_version = 'preparando'"
+                        );
+                        $statement->execute(['id' => $assertionId, 'version' => $nextVersion]);
+                        if ($statement->rowCount() !== 1) {
+                            throw new PDOException('No se pudo activar la nueva version.');
+                        }
+                        $savedId = $assertionId;
+                    }
+                }
             } else {
                 $statement = $pdo->prepare(
                     'INSERT INTO afirmacion
-                     (fuente_id, sujeto, atributo, valor, texto_literal, estado_evidencia, vigencia)
-                     VALUES (:source, :subject, :attribute, :value, :literal, :evidence, :validity)'
+                     (fuente_id, sujeto, atributo, valor, texto_literal, estado_evidencia, vigencia, tipo_afirmacion)
+                     VALUES (:source, :subject, :attribute, :value, :literal, :evidence, :validity, :assertion_type)'
                 );
                 $statement->execute([
                     'source' => (int) $sourceId,
@@ -159,12 +222,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'literal' => $form['texto_literal'],
                     'evidence' => $form['estado_evidencia'],
                     'validity' => $form['vigencia'],
+                    'assertion_type' => $form['tipo_afirmacion'],
                 ]);
                 $savedId = (int) $pdo->lastInsertId();
             }
-            $pdo->commit();
-            header('Location: afirmacion.php?id=' . $savedId . '&saved=1', true, 303);
-            exit;
+            if ($errors === []) {
+                $pdo->commit();
+                header('Location: afirmacion.php?id=' . $savedId . '&saved=1', true, 303);
+                exit;
+            }
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -176,8 +242,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (isset($_GET['saved'])) {
-    $notice = 'Afirmación guardada. Consulta el historial inferior: una corrección debe mostrar una versión nueva como vigente y las anteriores como históricas.';
-    $statement = $pdo->prepare('SELECT * FROM afirmacion WHERE id = :id');
+    $notice = 'Afirmación guardada. La versión vigente se obtiene del historial append-only; el contenido de versiones anteriores permanece intacto.';
+    $statement = $pdo->prepare('SELECT * FROM vista_afirmacion_actual WHERE id = :id');
     $statement->execute(['id' => $assertionId]);
     $current = $statement->fetch() ?: null;
     if ($current !== null) {
@@ -187,7 +253,13 @@ if (isset($_GET['saved'])) {
     }
 }
 
-if ($current) { $hist = $pdo->prepare('SELECT numero_version, valor, estado_version FROM afirmacion_version WHERE afirmacion_id=? ORDER BY numero_version DESC'); $hist->execute([$assertionId]); $history=$hist->fetchAll(); } else { $history=[]; }
+if ($current) {
+    $hist = $pdo->prepare('SELECT numero_version, valor, estado_version FROM afirmacion_version WHERE afirmacion_id=? ORDER BY numero_version DESC');
+    $hist->execute([$assertionId]);
+    $history = $hist->fetchAll();
+} else {
+    $history = [];
+}
 page_start($assertionId > 0 ? 'Registrar o corregir afirmacion' : 'Registrar afirmacion');
 render_errors($errors);
 if ($notice !== '') {
@@ -195,7 +267,7 @@ if ($notice !== '') {
 }
 ?>
 <div class="notice notice-warning">
-    Las fuentes DEMO se usan exclusivamente con registros simulados. Las citas de fuentes oficiales deben verificarse en el enlace original.
+    DEMO identifica la naturaleza simulada y no determina la procedencia. La procedencia se registra por separado y solo cuando está respaldada.
     La corroboración requiere dos orígenes independientes; no declares confirmación real sin evidencia.
 </div>
 <section class="panel">
@@ -207,12 +279,14 @@ if ($notice !== '') {
                 <option value="">Selecciona una fuente</option>
                 <?php foreach ($sourceRows as $source): ?>
                     <option value="<?= e($source['id']) ?>" <?= (string) $source['id'] === $form['fuente_id'] ? 'selected' : '' ?>>
-                        <?= e($source['tipo_fuente'] === 'oficial' ? '[OFICIAL] ' . ($sourceLabels[$source['enlace']] ?? 'Fuente oficial') : '[SIMULADA] ' . $source['codigo_demo']) ?> · dato: <?= e($source['fecha_dato'] ?: 'sin fecha publicada') ?> · consulta: <?= e($source['fecha_consulta']) ?>
+                        <?= e($source['es_simulada'] ? '[DEMO] ' . $source['codigo_demo'] : '[REAL] ' . ($sourceLabels[$source['enlace']] ?? 'Fuente oficial')) ?>
+                        · <?= e($source['procedencia'] ?? 'procedencia no clasificada') ?>
+                        · dato: <?= e($source['fecha_dato'] ?: 'sin fecha publicada') ?> · consulta: <?= e($source['fecha_consulta']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
         </label>
-        <p class="form-hint span-2">Las fuentes OFICIALES documentan información pública de Las Bambas. Las fuentes SIMULADAS solo sirven para probar el sistema. Los identificadores DEMO no representan empleados reales.</p>
+        <p class="form-hint span-2">Las fuentes DEMO producen identificadores DEMO. La procedencia no clasificada se conserva sin inferencias; no representa hechos reales.</p>
         <label>Sujeto
             <select name="sujeto" required>
                 <option value="">Selecciona un sujeto documentado</option>
@@ -248,10 +322,17 @@ if ($notice !== '') {
                 <?php endforeach; ?>
             </select>
         </label>
+        <label>Tipo de afirmacion
+            <select name="tipo_afirmacion" required>
+                <?php foreach ($assertionTypes as $type): ?>
+                    <option value="<?= e($type) ?>" <?= $form['tipo_afirmacion'] === $type ? 'selected' : '' ?>><?= e(label_value($type)) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
         <div class="span-2"><button type="submit"><?= $assertionId > 0 ? 'Guardar correccion como nueva version' : 'Registrar afirmacion' ?></button></div>
     </form>
     <?php if ($sourceRows === []): ?>
-        <p class="notice notice-error">No hay fuentes oficiales registradas; no se puede guardar una afirmacion.</p>
+        <p class="notice notice-error">No hay fuentes registradas; no se puede guardar una afirmacion.</p>
     <?php endif; ?>
 </section>
 <?php if ($history): ?><section class="panel"><h2>Historial de versiones</h2><?php foreach ($history as $v): ?><p>Versión <?= e($v['numero_version']) ?> · <?= e(label_value($v['estado_version'])) ?> · <?= e($v['valor']) ?></p><?php endforeach; ?></section><?php endif; ?>

@@ -417,15 +417,6 @@ SELECT f.id, 'DEMO-ESCENARIO-001', 'corroboracion_no_verificada', 'Dos fuentes i
 FROM fuente f WHERE f.codigo_demo = 'DEMO-D3-ESCENARIO-001'
 AND NOT EXISTS (SELECT 1 FROM afirmacion WHERE sujeto='DEMO-ESCENARIO-001' AND atributo='corroboracion_no_verificada');
 
--- Una correccion demostrativa: crea la version 2 y conserva la version 1 historica.
-UPDATE afirmacion
-SET valor = 'Perfil ficticio DEMO corregido',
-    texto_literal = 'Correccion demostrativa de una persona ficticia; no representa una persona real.',
-    estado_evidencia = 'pendiente_o_en_conflicto',
-    vigencia = 'vigencia_pendiente'
-WHERE sujeto = 'DEMO-PERSONA-001'
-  AND atributo = 'perfil_demostrativo' AND version_actual = 1;
-
 -- Expediente demostrativo R00.
 INSERT INTO expediente (
   cliente_organizacion_id, pais, oferta, objetivo, ruta, estado
@@ -482,10 +473,9 @@ SELECT p.id, 'Solicitud de cotizacion', NULL, 'Seguimiento manual', 'Paso DEMO p
 FROM plan_accion p
 WHERE NOT EXISTS (SELECT 1 FROM accion a WHERE a.plan_accion_id=p.id AND a.paso='Solicitud de cotizacion');
 
--- Corroboracion exclusivamente simulada, con dos origenes DEMO distintos.
+-- Fuentes DEMO adicionales asociadas; no se declara corroboracion automaticamente.
 INSERT INTO afirmacion_fuente (afirmacion_id, fuente_id, rol)
 SELECT a.id, f.id, 'corroboracion' FROM afirmacion a JOIN fuente f ON f.codigo_demo='DEMO-D3-CAPACITACION-001'
 WHERE a.sujeto='DEMO-ESCENARIO-001' AND a.atributo='corroboracion_no_verificada'
 AND NOT EXISTS (SELECT 1 FROM afirmacion_fuente af WHERE af.afirmacion_id=a.id AND af.fuente_id=f.id);
-UPDATE afirmacion SET estado_evidencia='corroborado_por_fuentes_independientes', valor='Corroboracion simulada de dos origenes DEMO', texto_literal='Ejercicio ficticio: no constituye evidencia real.' WHERE sujeto='DEMO-ESCENARIO-001' AND atributo='corroboracion_no_verificada' AND estado_evidencia='pendiente_o_en_conflicto';
 COMMIT;
