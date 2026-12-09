@@ -5,56 +5,11 @@ require __DIR__ . '/bootstrap.php';
 
 $id = max(1, (int) ($_GET['id'] ?? 1));
 
-$sql = "SELECT m.*, a.estado_evidencia,
-               a.es_simulada, a.fuente_es_simulada,
-               a.procedencia, a.vigencia, a.fecha_dato,
-               a.enlace,
-               (SELECT COUNT(*) FROM cargo c
-                WHERE c.familia=m.celda
-                AND c.nivel=m.dimension) AS cargos,
-(SELECT COUNT(*) FROM cargo c
- WHERE c.familia=m.celda
- AND c.nivel=m.dimension
- AND c.es_simulado=1) AS simulados
-        FROM celda_matriz m
-        LEFT JOIN vista_afirmacion_actual a
-          ON a.id=m.afirmacion_id
-        WHERE m.expediente_id=?
-        ORDER BY m.id";
+require_once __DIR__.'/services/AuditorService.php';
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute([$id]);
-$celdas = $stmt->fetchAll();
-
-$vacios = [];
-
-foreach ($celdas as &$c) {
-    $estado = $c['estado_evidencia'];
-
-    if (!$c['afirmacion_id'] || !$estado) {
-        $c['resultado'] = 'Sin evidencia';
-    } elseif ($estado === 'sugerido_por_preverix') {
-        $c['resultado'] = 'Solo sugerida';
-    } elseif (
-        $estado === 'confirmado_por_el_cliente'
-        && $c['procedencia'] === 'oficial_del_cliente'
-        && !$c['es_simulada']
-        && !$c['fuente_es_simulada']
-        && $c['vigencia'] === 'vigente_con_evidencia'
-        && $c['fecha_dato']
-        && strtotime($c['fecha_dato'].' +24 months') >= strtotime('today')
-    ) {
-        $c['resultado'] = 'Con evidencia del cliente';
-    } else {
-        $c['resultado'] = 'Evidencia parcial';
-    }
-
-    if ($c['resultado'] !== 'Con evidencia del cliente') {
-        $vacios[] = $c;
-    }
-}
-unset($c);
-
+$auditoria = auditarExpediente($pdo,$id);
+$celdas = $auditoria['celdas'];
+$vacios = $auditoria['vacios'];
 page_start('Auditor y mapa de investigacion');
 
 echo '<p>Expediente '.e($id).' | Escenario de demostracion</p>';
@@ -84,7 +39,7 @@ foreach ($celdas as $c) {
     echo '<p>'.e($c['celda']).'</p>';
     echo '<p>'.e($c['resultado']).'</p>';
     echo '<p>Cargos registrados: '.e($c['cargos']).'</p>';
-    echo '<p>Afirmacion vinculada: '.($c['afirmacion_id'] ? 1 : 0).'</p>';
+    echo '<p>Afirmacion vinculada: '.$c['afirmaciones'].'</p>';
     echo '<p>Cargos simulados: '.e($c['simulados']).'</p>';
 $url = 'directorio.php?'.http_build_query([
     'familia'=>$c['celda'],

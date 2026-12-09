@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__.'/bootstrap.php';
+require_once __DIR__.'/services/AuditorService.php';
 require_once __DIR__.'/services/GeminiApiClient.php';
 
 $env = parse_ini_file(dirname(__DIR__).'/.env', false, INI_SCANNER_RAW);
@@ -42,21 +43,8 @@ function herramienta(PDO $db, string $nombre, array $a): array {
              ORDER BY id LIMIT 50",
             [$a['sujeto']??'', $a['sujeto']??'']),
 
-        'ver_vacios'=>consultar($db,
-            "SELECT m.id,m.dimension,m.celda,m.estado_cobertura,
-             a.estado_evidencia,a.es_simulada,a.fuente_es_simulada,
-             a.vigencia,a.procedencia,a.fecha_dato
-             FROM celda_matriz m
-             LEFT JOIN vista_afirmacion_actual a ON a.id=m.afirmacion_id
-             WHERE m.expediente_id=1 AND
-             (a.id IS NULL OR a.estado_evidencia<>'confirmado_por_el_cliente'
-             OR a.es_simulada=1 OR a.fuente_es_simulada=1
-             OR a.procedencia IS NULL OR a.procedencia<>'oficial_del_cliente'
-             OR a.vigencia<>'vigente_con_evidencia'
-             OR a.fecha_dato IS NULL
-             OR CURRENT_DATE>DATE_ADD(a.fecha_dato,INTERVAL 24 MONTH))"),
-
-        'ver_expediente'=>consultar($db,
+        'ver_vacios'=>auditarExpediente($db,1)['vacios'],
+'ver_expediente'=>consultar($db,
             "SELECT e.*,o.razon_social FROM expediente e
              JOIN organizacion o ON o.id=e.cliente_organizacion_id
              WHERE e.id=1"),
