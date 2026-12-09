@@ -52,3 +52,17 @@ ChatGPT apoyo en la implementacion, depuracion,
 redaccion y revision de pruebas.
 La autora ejecuto las pruebas locales y verifico
 los resultados observados.
+## Persistencia de reportes de automatizacion
+
+- Se creo la migracion 007_dia5_reporte_automatizacion.sql.
+- Se implemento la tabla reporte_automatizacion.
+- La API valida que el resumen no supere 1000 caracteres.
+- Se almacena el reporte mediante una consulta preparada.
+- La pantalla automatizacion.php muestra los reportes registrados.
+- La prueba manual POST devolvio ok=true y reporte_id=1.
+- Se elimino el reporte de prueba para no confundirlo con una ejecucion real de n8n.
+- Se detecto una incompatibilidad de una dependencia de n8n con Node.js 26.
+- Se decidio utilizar Node.js 24 como alternativa.
+- La ejecucion real de n8n permanece pendiente.
+
+Automatizacion local n8n 2.50.8 verificada. Flujo de cinco nodos ejecutado y exportado. Reportes visibles en PREVERIX.

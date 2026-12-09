@@ -45,3 +45,15 @@ MCP 1.30.0 instalado en entorno virtual aislado.
 Herramienta ver_vacios ejecutada correctamente.
 Resultado observado: Vacios MCP: 9.
 Consulta realizada mediante API local del auditor.
+## Automatizacion - Pruebas preliminares
+
+- API del auditor: correcta, devuelve 9 celdas y 9 vacios.
+- Persistencia MySQL: correcta, POST devuelve ok=true.
+- Visualizacion del reporte: correcta.
+- Archivo n8n/flujo_auditoria.json: JSON valido.
+- Total de nodos: 5.
+- Credenciales secretas: no incluidas en el JSON.
+- Ejecucion integral desde n8n: pendiente.
+- Rama sin vacios: pendiente de validacion.
+
+A5: n8n ejecutado correctamente. Gemini genera el resumen de 9 vacios y MySQL almacena los reportes 2 y 3.

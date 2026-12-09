@@ -1,0 +1,168 @@
+{
+  "name": "flujo_auditoria.json",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2c16c512-b431-4da8-95b9-eeb7d9bd3b8e",
+      "name": "Inicio manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8085/api_auditor.php",
+        "options": {}
+      },
+      "id": "9dae3a7b-6775-43ce-bac3-f92e0265fa78",
+      "name": "Consultar auditor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "condicion-01",
+              "leftValue": "={{ $json.total_vacios }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3215dce1-1817-44e1-852f-f46f8a45d23e",
+      "name": "Existen vacios",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        128
+      ],
+      "notesInFlow": true,
+      "notes": "Rama falsa: sin vacios detectados. Finalizar."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Resume los datos del auditor en cinco lineas y menos de 1000 caracteres. Identifica el escenario DEMO. No inventes datos. Incluye vacios, estados y tareas de verificacion. Devuelve solo JSON con la propiedad resumen. Datos: \" + JSON.stringify($json)\n    }]\n  }],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\"\n  }\n}) }}",
+        "options": {}
+      },
+      "id": "260e1b39-208f-467b-9399-80d1f348effd",
+      "name": "Gemini resume vacios",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "6MenTDBXcqHf3btH",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8085/api_resumen.php",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\"resumen\": JSON.parse($json.candidates[0].content.parts[0].text).resumen}) }}",
+        "options": {}
+      },
+      "id": "4d51b049-2367-4bce-bbd1-ed758cc33692",
+      "name": "Guardar reporte MySQL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Inicio manual": {
+      "main": [
+        [
+          {
+            "node": "Consultar auditor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar auditor": {
+      "main": [
+        [
+          {
+            "node": "Existen vacios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existen vacios": {
+      "main": [
+        [
+          {
+            "node": "Gemini resume vacios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini resume vacios": {
+      "main": [
+        [
+          {
+            "node": "Guardar reporte MySQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e9faae7a-bd9f-4765-92c0-3806ef72371a",
+  "meta": {
+    "instanceId": "92ab65e5cca783417defaddf9be22a55c36037dcec70cdb20a40bce2275e964d"
+  },
+  "nodeGroups": [],
+  "id": "xGF7sf5HcgLS8KTi",
+  "tags": []
+}

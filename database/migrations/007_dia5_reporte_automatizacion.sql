@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS reporte_automatizacion (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    expediente_id INT UNSIGNED NOT NULL,
+    origen VARCHAR(30) NOT NULL DEFAULT 'n8n',
+    resumen VARCHAR(1000) NOT NULL,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (expediente_id) REFERENCES expediente(id),
+    CHECK (CHAR_LENGTH(TRIM(resumen)) BETWEEN 1 AND 1000)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
