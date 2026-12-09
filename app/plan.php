@@ -278,6 +278,14 @@ page_start('Plan estrategico R01');
     <button type="submit">Aceptar plan</button>
 </form>
 
+<?php if (!empty($_SESSION['plan_r01_id'])): ?>
+<p>
+<a href="reporte.php" target="_blank"
+style="display:inline-block;background:#2563eb;color:white;padding:12px 20px;border-radius:6px;text-decoration:none;">
+Exportar reporte PDF
+</a>
+</p>
+<?php endif; ?>
 <details>
 <summary>Ver JSON validado</summary>
 <pre><?= e(json_encode($propuesta,
