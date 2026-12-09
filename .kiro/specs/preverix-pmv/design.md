@@ -1100,3 +1100,15 @@ Enfoque doble: pruebas de propiedades (PBT) para la lógica pura y pruebas de ej
 - **Integración (1-3 ejemplos)**: llamada real a la API de Gemini con texto fuente limpio y con texto con instrucciones embebidas (verificar que no se obedecen); auditoría completa vía MCP; generación y exportación de un plan con referencias a fuentes.
 - **Smoke**: el servidor MCP arranca exponiendo las herramientas de lectura aprobadas por el ADR vigente; la app PHP levanta sobre XAMPP.
 - **Casos límite**: texto fuente vacío, JSON con campos faltantes, persona demo sin prefijo DEMO-, persona pública sin fuente registrada o sin prefijo PUB-, afirmación con `estado_evidencia` fuera del ENUM.
+
+## Actualizacion de arquitectura - Dia 5
+
+- Ruta A: agente PHP integrado con Gemini.
+- Auditor determinista mediante AuditorService.php.
+- Cuatro herramientas con conexion SQL de solo lectura.
+- Validacion de citas y estados mediante PHP.
+- Plan R01 con aceptacion humana antes de persistir acciones.
+- Reporte PDF con evidencias y advertencia comercial.
+- n8n local: cinco nodos, consulta HTTP, condicion,
+  resumen Gemini y almacenamiento en MySQL.
+- Los datos DEMO no constituyen evidencia real.

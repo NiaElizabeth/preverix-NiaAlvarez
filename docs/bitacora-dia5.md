@@ -66,3 +66,27 @@ los resultados observados.
 - La ejecucion real de n8n fue exitosa.
 
 Automatizacion local n8n 2.50.8 verificada. Flujo de cinco nodos ejecutado y exportado. Reportes visibles en PREVERIX.
+
+## Cierre del Dia 5
+
+Ruta elegida: A, agente integrado en PHP con Gemini.
+
+Decisiones:
+- Auditor determinista sin decisiones delegadas a IA.
+- Cuatro herramientas PHP con usuario SQL de solo lectura.
+- Verificacion de identificadores y estados mediante PHP.
+- Evidencias desplegables para mejorar la legibilidad.
+- Plan R01 validado antes de su aceptacion.
+- Automatizacion n8n local, sin envio de mensajes.
+- Resumen estructurado de cinco elementos convertido a cinco lineas.
+
+Cambios y correcciones:
+- Permisos adicionales documentados en migracion 008.
+- Prueba sintetica de transicion del auditor.
+- Eliminacion de reintentos adicionales por problemas de latencia.
+- Ajustes del prompt para evitar contactos inventados.
+- Separacion de pertinencia comercial y confianza documental.
+
+Se utilizo asistencia de IA para revisar codigo, prompts,
+pruebas y documentacion. Las ejecuciones se realizaron
+en el entorno local del estudiante.

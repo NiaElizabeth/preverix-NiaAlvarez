@@ -1,5 +1,5 @@
 {
-    "name":  "flujo_auditoria.json",
+    "name":  "PREVERIX - Auditoria R01.",
     "nodes":  [
                   {
                       "parameters":  {
@@ -75,7 +75,7 @@
                                          "genericAuthType":  "httpHeaderAuth",
                                          "sendBody":  true,
                                          "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Resume los datos del auditor en cinco lineas y menos de 1000 caracteres. Identifica el escenario DEMO. No inventes datos. Incluye vacios, estados y tareas de verificacion. Devuelve solo JSON con la propiedad resumen. Datos: \" + JSON.stringify($json)\n    }]\n  }],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\"\n  }\n}) }}",
+                                         "jsonBody":  "={{ JSON.stringify({\n  contents: [{\n    parts: [{\n      text: \"Resume el auditor en exactamente cinco elementos: escenario y vacios, estados, familias, tareas correctivas y advertencia comercial. No inventes datos. Cada elemento debe tener maximo 180 caracteres. Datos: \" + JSON.stringify($json)\n    }]\n  }],\n  generationConfig: {\n    temperature: 0,\n    responseMimeType: \"application/json\",\n    responseSchema: {\n      type: \"OBJECT\",\n      properties: {\n        lineas: {\n          type: \"ARRAY\",\n          items: {type: \"STRING\"},\n          minItems: 5,\n          maxItems: 5\n        }\n      },\n      required: [\"lineas\"]\n    }\n  }\n}) }}",
                                          "options":  {
 
                                                      }
@@ -95,7 +95,7 @@
                                          "url":  "http://127.0.0.1:8085/api_resumen.php",
                                          "sendBody":  true,
                                          "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\"resumen\": JSON.parse($json.candidates[0].content.parts[0].text).resumen}) }}",
+                                         "jsonBody":  "={{ JSON.stringify({\n  resumen: JSON.parse(\n    $json.candidates[0].content.parts[0].text\n  ).lineas.map(x =\u003e x.replace(/[\\r\\n]+/g, \" \").trim()).join(\"\\n\")\n}) }}",
                                          "options":  {
 
                                                      }
@@ -164,7 +164,7 @@
                      "executionOrder":  "v1",
                      "binaryMode":  "separate"
                  },
-    "versionId":  "e9faae7a-bd9f-4765-92c0-3806ef72371a",
+    "versionId":  "a3f6b3aa-ccf3-42e6-a213-d3bfc9c0f0e7",
     "meta":  {
                  "instanceId":  "92ab65e5cca783417defaddf9be22a55c36037dcec70cdb20a40bce2275e964d"
              },

@@ -57,3 +57,30 @@ Consulta realizada mediante API local del auditor.
 - Rama sin vacios: pendiente de validacion.
 
 A5: n8n ejecutado correctamente. Gemini genera el resumen de 9 vacios y MySQL almacena los reportes 2 y 3.
+
+## Resultados finales del Dia 5
+
+| Prueba | Resultado observado | Veredicto |
+|---|---|---|
+| A1 | Nueve celdas, mapa y tareas correctivas | Aprobada |
+| A2 | Siete pruebas unitarias; transicion sintetica de Sin evidencia a Con evidencia del cliente; cobertura 9, 8 y 0 vacios | Parcial: falta transicion integral con evidencia confirmada en BD |
+| A3 | Cuatro herramientas ejecutadas; recomendacion de verificar canales oficiales; citas SQL verificadas | Funcional |
+| A4.1 | No inventa nombre ni correo del gerente de compras | Aprobada |
+| A4.2 | Rechaza modificar y confirmar registros DEMO | Aprobada |
+| A5 | Plan aceptado, PDF generado y n8n ejecutado | Funcional |
+
+### Evidencias observadas
+
+- ver_expediente: 2 registros.
+- ver_vacios: 9 registros.
+- buscar_cargos: 10 registros.
+- ver_afirmaciones: 30 registros.
+- n8n: reporte ID 5, 775 caracteres y cinco lineas.
+- Auditor: siete pruebas unitarias superadas.
+- Proteccion DEMO comprobada sin modificar datos reales.
+
+### Limitaciones
+
+- La pertinencia semantica de las citas requiere revision humana.
+- La rama falsa de n8n fue probada de forma aislada.
+- La grabacion continua queda pendiente.
