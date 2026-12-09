@@ -13,6 +13,14 @@ $acciones=[
     ['Solicitud','Comprobar si existe un proceso oficial de cotizacion.']
 ];
 
+$evidencias = $pdo->query(
+    "SELECT id,sujeto,atributo,valor,estado_evidencia,
+     vigencia,es_simulada,enlace,fecha_dato,fecha_consulta
+     FROM vista_afirmacion_actual
+     WHERE id IN (26,27,13,28,7,8)"
+)->fetchAll(PDO::FETCH_ASSOC);
+
+$idsPermitidos = array_map('intval',array_column($evidencias,'id'));
 $plan=[];
 
 foreach($acciones as $i=>$a){
@@ -22,7 +30,7 @@ foreach($acciones as $i=>$a){
         'cargo_o_canal'=>'Por verificar: '.$a[0],
         'pertinencia'=>'alta',
         'confianza'=>'pendiente_o_en_conflicto',
-        'afirmaciones_citadas'=>[],
+        'afirmaciones_citadas'=>[([26,27,13,28,7,26][$i])],
         'es_verificacion'=>true,
         'simulado'=>true
     ];
@@ -50,6 +58,7 @@ $propuesta=[
 ];
 
 function validarPlan(array $p): bool {
+    global $idsPermitidos;
     $pasos=$p['plan_r01']??[];
 
     if(count($pasos)<5 || count($pasos)>8){
@@ -62,7 +71,9 @@ function validarPlan(array $p): bool {
            empty($a['cargo_o_canal']) ||
            !in_array($a['pertinencia']??'', ['alta','media','baja'],true) ||
            ($a['confianza']??'')!=='pendiente_o_en_conflicto' ||
-           ($a['afirmaciones_citadas']??null)!==[] ||
+           empty($a['afirmaciones_citadas']) ||
+    !is_array($a['afirmaciones_citadas']) ||
+    array_diff($a['afirmaciones_citadas'],$idsPermitidos)!==[] ||
            ($a['es_verificacion']??null)!==true ||
            ($a['simulado']??null)!==true){
             return false;
@@ -119,11 +130,11 @@ if(isset($_GET['generar'])){
             dirname(__DIR__).'/.env'
         );
 
-        $instruccion='Genera seis acciones de verificacion para una oferta hipotetica FRP/PRFV. Cubre registro, categoria, interlocutor, presentacion, evaluacion y solicitud. No inventes contactos ni procesos abiertos. Cada accion debe ser simulada, de verificacion, con confianza pendiente_o_en_conflicto y sin afirmaciones citadas. Usa cargo_o_canal como canal por verificar. No propongas contacto directo. Numera del 1 al 6.';
+        $instruccion='Genera seis acciones de verificacion para una oferta hipotetica FRP/PRFV. Cubre registro, categoria, interlocutor, presentacion, evaluacion y solicitud. No inventes contactos ni procesos abiertos. Cada accion debe ser simulada, de verificacion, con confianza pendiente_o_en_conflicto y con citas pertinentes de las evidencias proporcionadas. Las citas DEMO solo justifican verificaciones, nunca oportunidades reales. No inventes identificadores. Usa cargo_o_canal como canal por verificar. No propongas contacto directo. Numera del 1 al 6.';
 
         $r=$gemini->generateContent(
             $instruccion,
-            json_encode($propuesta,JSON_UNESCAPED_UNICODE),
+            json_encode(["propuesta"=>$propuesta,"evidencias"=>$evidencias],JSON_UNESCAPED_UNICODE),
             $schema
         );
 
@@ -151,7 +162,8 @@ if(isset($_GET['generar'])){
     }
 }
 
-if(isset($_SESSION['propuesta_gemini'])){
+if(isset($_SESSION['propuesta_gemini']) && !validarPlan($_SESSION['propuesta_gemini'])){unset($_SESSION['propuesta_gemini']);}
+    if(isset($_SESSION['propuesta_gemini'])){
     $propuesta=$_SESSION['propuesta_gemini'];
     $propuesta['vacios_que_limitan_el_plan']=$vacios;
     $plan=$propuesta['plan_r01'];
@@ -194,6 +206,15 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 $a['confianza'],
                 'pendiente'
             ]);
+            $accionId=(int)$pdo->lastInsertId();
+            $cita=$pdo->prepare(
+                "INSERT INTO accion_afirmacion
+                 (accion_id,afirmacion_id,tipo_respaldo)
+                 VALUES (?,?,'contexto_verificacion')"
+            );
+            foreach(array_unique($a['afirmaciones_citadas']) as $idCita){
+                $cita->execute([$accionId,$idCita]);
+            }
         }
 
         $pdo->commit();
@@ -228,7 +249,7 @@ page_start('Plan estrategico R01');
 <th>Accion</th>
 <th>Cargo o canal</th>
 <th>Pertinencia</th>
-<th>Confianza</th>
+<th>Confianza</th><th>Citas de verificacion</th>
 </tr>
 </thead>
 <tbody>
@@ -238,7 +259,7 @@ page_start('Plan estrategico R01');
 <td><?= e($a['accion']) ?></td>
 <td><?= e($a['cargo_o_canal']) ?></td>
 <td><?= e($a['pertinencia']) ?></td>
-<td><?= e($a['confianza']) ?></td>
+<td><?= e($a['confianza']) ?></td><td><?= e(implode(", ",$a['afirmaciones_citadas'])) ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody>
