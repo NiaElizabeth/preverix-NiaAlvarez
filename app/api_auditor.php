@@ -9,4 +9,9 @@ $r = auditarExpediente($pdo,1);
 $r['escenario'] = 'DEMO';
 $r['advertencia'] = 'El plan no garantiza una solicitud de cotización.';
 
+if ($r['total_vacios'] === 0) {
+    $r['mensaje'] = 'Sin vacíos detectados';
+    error_log($r['mensaje']);
+}
+
 echo json_encode($r,JSON_UNESCAPED_UNICODE);

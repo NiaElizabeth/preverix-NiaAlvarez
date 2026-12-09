@@ -25,7 +25,7 @@ Resultado: funcional.
 Plan Gemini generado, validado y aceptado.
 Seis referencias almacenadas en accion_afirmacion.
 PDF de una pagina generado.
-Pendiente: ejecucion real de n8n y revision de pertinencia de citas.
+n8n ejecutado correctamente. Pendiente revision de pertinencia de citas.
 Resultado: parcial.
 ## Pruebas adicionales del auditor
 - Sin evidencia: OK.
@@ -53,7 +53,7 @@ Consulta realizada mediante API local del auditor.
 - Archivo n8n/flujo_auditoria.json: JSON valido.
 - Total de nodos: 5.
 - Credenciales secretas: no incluidas en el JSON.
-- Ejecucion integral desde n8n: pendiente.
+- Ejecucion integral desde n8n: exitosa.
 - Rama sin vacios: pendiente de validacion.
 
 A5: n8n ejecutado correctamente. Gemini genera el resumen de 9 vacios y MySQL almacena los reportes 2 y 3.

@@ -82,8 +82,26 @@ function auditarExpediente(PDO $pdo, int $id): array
 
         $c['afirmaciones'] = count($evidencias);
         $c['resultado'] = clasificarCelda($c,$evidencias);
-        $c['motivo'] = $c['resultado'];
-        $c['tarea'] = 'Verificar cargos y evidencias en fuentes oficiales.';
+        $c['motivo'] = match($c['resultado']) {
+            'Sin evidencia' => 'No existen afirmaciones vigentes vinculadas a los cargos de esta celda.',
+            'Solo sugerida' => 'No existe respaldo suficiente para confirmar los cargos registrados.',
+            'Evidencia parcial' => 'Existe evidencia declarada o reportada, pero falta confirmacion o corroboracion independiente.',
+            'No aplica' => 'Celda excluida expresamente del alcance.',
+            default => 'Existe evidencia vigente confirmada o corroborada.'
+        };
+
+        $objetivo = match($c['celda']) {
+            'Compras de bienes' => 'Investigar el registro oficial de proveedores y los cargos responsables de compras de bienes.',
+            'Contratos' => 'Investigar los procedimientos oficiales de contratacion y los cargos responsables de contratos.',
+            default => 'Investigar los cargos tecnicos de mantenimiento y planta relacionados con FRP/PRFV.'
+        };
+
+        $c['tarea'] = match($c['resultado']) {
+            'Sin evidencia' => $objetivo,
+            'Solo sugerida' => 'Verificar los cargos sugeridos. '.$objetivo,
+            'Evidencia parcial' => 'Buscar confirmacion o corroboracion independiente. '.$objetivo,
+            default => 'No requiere tarea correctiva.'
+        };
         $c['consulta'] = 'Las Bambas '.$c['celda'].' '.$c['dimension'];
         $c['afirmaciones_citadas'] = array_keys($evidencias);
     }

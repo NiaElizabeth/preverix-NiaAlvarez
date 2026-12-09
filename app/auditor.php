@@ -58,8 +58,8 @@ if (!$vacios && count($celdas) === 9) {
 foreach ($vacios as $v) {
     echo '<article class="card">';
     echo '<h3>'.e($v['dimension'].' / '.$v['celda']).'</h3>';
-    echo '<p>Motivo: '.e($v['resultado']).'</p>';
-    echo '<p>Tarea: verificar el cargo y su evidencia mediante fuentes oficiales del cliente.</p>';
+    echo '<p>Motivo: '.e($v['motivo']).'</p>';
+    echo '<p>Tarea: '.e($v['tarea']).'</p>';
     echo '<p>Consulta sugerida: '.e($v['celda'].' '.$v['dimension'].' Las Bambas sitio oficial').'</p>';
     echo '</article>';
 }

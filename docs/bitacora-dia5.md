@@ -41,7 +41,7 @@ Autora: Nia Alvarez Calagua
 - Instalacion de n8n demorada por npm.
 
 ## Pendientes
-- Ejecucion real del flujo n8n.
+- Ejecucion real del flujo n8n completada.
 - Prueba de transicion con evidencia confirmada.
 - Revision de pertinencia de citas.
 - Actualizacion del servidor MCP.
@@ -63,6 +63,6 @@ los resultados observados.
 - Se elimino el reporte de prueba para no confundirlo con una ejecucion real de n8n.
 - Se detecto una incompatibilidad de una dependencia de n8n con Node.js 26.
 - Se decidio utilizar Node.js 24 como alternativa.
-- La ejecucion real de n8n permanece pendiente.
+- La ejecucion real de n8n fue exitosa.
 
 Automatizacion local n8n 2.50.8 verificada. Flujo de cinco nodos ejecutado y exportado. Reportes visibles en PREVERIX.
