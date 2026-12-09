@@ -27,3 +27,21 @@ Seis referencias almacenadas en accion_afirmacion.
 PDF de una pagina generado.
 Pendiente: ejecucion real de n8n y revision de pertinencia de citas.
 Resultado: parcial.
+## Pruebas adicionales del auditor
+- Sin evidencia: OK.
+- Solo sugerida: OK.
+- Evidencia parcial: OK.
+- Evidencia confirmada: OK.
+- Corroboracion independiente: OK.
+- Proteccion de datos DEMO: OK.
+- No aplica: OK.
+
+Resultado: 7 de 7 pruebas unitarias superadas.
+La clasificacion fue probada con datos sinteticos,
+sin modificar la base de datos real.
+
+## Verificacion MCP
+MCP 1.30.0 instalado en entorno virtual aislado.
+Herramienta ver_vacios ejecutada correctamente.
+Resultado observado: Vacios MCP: 9.
+Consulta realizada mediante API local del auditor.

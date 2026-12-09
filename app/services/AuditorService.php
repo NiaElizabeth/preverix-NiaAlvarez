@@ -1,6 +1,41 @@
 <?php
 declare(strict_types=1);
 
+function clasificarCelda(array $c, array $evidencias): string
+{
+    if (($c['estado_cobertura'] ?? '') === 'no_aplica') {
+        return 'No aplica';
+    }
+
+    $parcial = false;
+
+    foreach ($evidencias as $a) {
+        if ($a['es_simulada'] || $a['fuente_es_simulada']) {
+            continue;
+        }
+
+        if (in_array($a['estado_evidencia'], [
+            'confirmado_por_el_cliente',
+            'corroborado_por_fuentes_independientes'
+        ], true)) {
+            return 'Con evidencia del cliente';
+        }
+
+        if (in_array($a['estado_evidencia'], [
+            'reportado_por_tercero',
+            'declarado_por_el_profesional'
+        ], true)) {
+            $parcial = true;
+        }
+    }
+
+    if ($parcial) {
+        return 'Evidencia parcial';
+    }
+
+    return $evidencias ? 'Solo sugerida' : 'Sin evidencia';
+}
+
 function auditarExpediente(PDO $pdo, int $id): array
 {
     $stmt = $pdo->prepare(
@@ -46,41 +81,7 @@ function auditarExpediente(PDO $pdo, int $id): array
         }
 
         $c['afirmaciones'] = count($evidencias);
-        $confirmada = false;
-        $parcial = false;
-
-        foreach ($evidencias as $a) {
-            if ($a['es_simulada'] || $a['fuente_es_simulada']) {
-                continue;
-            }
-
-            if (in_array($a['estado_evidencia'], [
-                'confirmado_por_el_cliente',
-                'corroborado_por_fuentes_independientes'
-            ], true)) {
-                $confirmada = true;
-            }
-
-            if (in_array($a['estado_evidencia'], [
-                'reportado_por_tercero',
-                'declarado_por_el_profesional'
-            ], true)) {
-                $parcial = true;
-            }
-        }
-
-        if (($c['estado_cobertura'] ?? '') === 'no_aplica') {
-            $c['resultado'] = 'No aplica';
-        } elseif ($confirmada) {
-            $c['resultado'] = 'Con evidencia del cliente';
-        } elseif ($parcial) {
-            $c['resultado'] = 'Evidencia parcial';
-        } elseif ($evidencias) {
-            $c['resultado'] = 'Solo sugerida';
-        } else {
-            $c['resultado'] = 'Sin evidencia';
-        }
-
+        $c['resultado'] = clasificarCelda($c,$evidencias);
         $c['motivo'] = $c['resultado'];
         $c['tarea'] = 'Verificar cargos y evidencias en fuentes oficiales.';
         $c['consulta'] = 'Las Bambas '.$c['celda'].' '.$c['dimension'];
