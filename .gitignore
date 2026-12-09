@@ -228,3 +228,5 @@ __marimo__/
 /app/config.php
 /backups/
 *.bak
+
+.venv-dia5/

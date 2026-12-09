@@ -1,4 +1,4 @@
-﻿import os
+import os
 import pymysql
 from pathlib import Path
 from dotenv import load_dotenv
@@ -202,6 +202,21 @@ def ver_afirmaciones(codigo: str) -> list[dict]:
     """
 
     return consultar(sql, (codigo, codigo))
+
+
+@mcp.tool()
+def ver_vacios() -> list[dict]:
+    """Consulta los vacios del auditor determinista PREVERIX."""
+    import json
+    from urllib.request import urlopen
+
+    with urlopen(
+        "http://127.0.0.1:8085/api_auditor.php",
+        timeout=15
+    ) as respuesta:
+        datos = json.load(respuesta)
+
+    return datos["vacios"]
 
 
 if __name__ == "__main__":
