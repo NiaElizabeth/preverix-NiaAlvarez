@@ -135,6 +135,41 @@ final class GeminiApiClient
         return $response;
     }
 
+    public function generateWithTools(
+        array $contents,
+        array $declarations,
+        string $instruction
+    ): array {
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+            . rawurlencode($this->model).':generateContent';
+
+        $payload = [
+            'systemInstruction'=>[
+                'parts'=>[['text'=>$instruction]]
+            ],
+            'contents'=>$contents,
+            'tools'=>[
+                ['functionDeclarations'=>$declarations]
+            ],
+            'generationConfig'=>['temperature'=>0]
+        ];
+
+        [$status,$body] = ($this->transport)(
+            $url,
+            [
+                'Content-Type: application/json',
+                'x-goog-api-key: '.$this->apiKey
+            ],
+            json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
+        );
+
+        if ($status < 200 || $status >= 300) {
+            throw new RuntimeException("Gemini HTTP ".$status.": ".(json_decode($body,true)["error"]["message"]??"Error desconocido"));
+        }
+
+        return json_decode($body,true,512,JSON_THROW_ON_ERROR);
+    }
+
     public function smokeTest(): void
     {
         $schema = [

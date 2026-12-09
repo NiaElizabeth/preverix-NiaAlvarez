@@ -85,7 +85,7 @@ function page_start(string $title): void
     echo '<header class="site-header"><a class="brand" href="index.php"><span class="brand-mark">P</span><span>PREVERIX<small>Inteligencia comercial · Evidencias</small></span></a>';
     echo '<nav aria-label="Navegacion principal">';
     echo '<a href="expediente.php">Expediente</a><a href="directorio.php">Directorio</a>';
-    echo '<a href="extraer.php">Extraer afirmaciones</a>';
+    echo '<a href="agente.php">Agente estratega</a><a href="auditor.php">Auditor</a><a href="extraer.php">Extraer afirmaciones</a>';
     echo '<a href="detalle.php">Detalle con evidencia</a><a href="afirmacion.php">Afirmaciones</a>';
     echo '</nav></header><main class="container"><h1>' . e($title) . '</h1>';
 }
