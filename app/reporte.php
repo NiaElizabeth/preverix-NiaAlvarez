@@ -76,8 +76,29 @@ Evidencia del cliente insuficiente
 </table>
 
 <h2>Evidencias y limitaciones</h2>
-<p>Sin afirmaciones citadas en esta propuesta de verificacion.
-Los canales requieren comprobacion mediante fuentes oficiales.
+<?php
+$qCitas=$pdo->prepare(
+    "SELECT DISTINCT v.id,v.sujeto,v.atributo,
+     v.es_simulada,v.enlace
+     FROM accion_afirmacion aa
+     JOIN accion a ON a.id=aa.accion_id
+     JOIN vista_afirmacion_actual v ON v.id=aa.afirmacion_id
+     WHERE a.plan_accion_id=?"
+);
+$qCitas->execute([$planId]);
+foreach($qCitas->fetchAll(PDO::FETCH_ASSOC) as $c):
+?>
+<p>
+#<?= e($c['id']) ?> |
+<?= e($c['sujeto']) ?> |
+<?= e($c['atributo']) ?> |
+<?= $c['es_simulada'] ? 'DEMO' : 'Documental' ?>
+<?php if($c['enlace']): ?>
+<a href="<?= e($c['enlace']) ?>">Fuente</a>
+<?php endif; ?>
+</p>
+<?php endforeach; ?>
+<p>Referencias de verificacion, no pruebas de una oportunidad comercial.
 No se autoriza contacto automatico.</p>
 
 <p><strong>El plan no garantiza una solicitud de cotización.</strong></p>
