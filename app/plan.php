@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/bootstrap.php';
+require_once __DIR__.'/services/PlanR01Validator.php';
 
 $advertencia='El plan no garantiza una solicitud de cotización.';
 
@@ -56,33 +57,6 @@ $propuesta=[
     'vacios_que_limitan_el_plan'=>$vacios,
     'advertencia'=>$advertencia
 ];
-
-function validarPlan(array $p): bool {
-    global $idsPermitidos;
-    $pasos=$p['plan_r01']??[];
-
-    if(count($pasos)<5 || count($pasos)>8){
-        return false;
-    }
-
-    foreach($pasos as $i=>$a){
-        if(($a['paso']??null)!==$i+1 ||
-           empty($a['accion']) ||
-           empty($a['cargo_o_canal']) ||
-           !in_array($a['pertinencia']??'', ['alta','media','baja'],true) ||
-           ($a['confianza']??'')!=='pendiente_o_en_conflicto' ||
-           empty($a['afirmaciones_citadas']) ||
-    !is_array($a['afirmaciones_citadas']) ||
-    array_diff($a['afirmaciones_citadas'],$idsPermitidos)!==[] ||
-           ($a['es_verificacion']??null)!==true ||
-           ($a['simulado']??null)!==true){
-            return false;
-        }
-    }
-
-    return ($p['advertencia']??'')===
-        'El plan no garantiza una solicitud de cotización.';
-}
 
 require_once __DIR__.'/services/GeminiApiClient.php';
 
@@ -147,7 +121,7 @@ if(isset($_GET['generar'])){
         $candidato=$propuesta;
         $candidato['plan_r01']=$resultado['plan_r01'];
 
-        if(!validarPlan($candidato)){
+        if(!PlanR01Validator::validate($candidato,$idsPermitidos)){
             throw new RuntimeException('Gemini produjo un plan invalido.');
         }
 
@@ -162,14 +136,14 @@ if(isset($_GET['generar'])){
     }
 }
 
-if(isset($_SESSION['propuesta_gemini']) && !validarPlan($_SESSION['propuesta_gemini'])){unset($_SESSION['propuesta_gemini']);}
+if(isset($_SESSION['propuesta_gemini']) && !PlanR01Validator::validate($_SESSION['propuesta_gemini'],$idsPermitidos)){unset($_SESSION['propuesta_gemini']);}
     if(isset($_SESSION['propuesta_gemini'])){
     $propuesta=$_SESSION['propuesta_gemini'];
     $propuesta['vacios_que_limitan_el_plan']=$vacios;
     $plan=$propuesta['plan_r01'];
 }
 
-if(!validarPlan($propuesta)){
+if(!PlanR01Validator::validate($propuesta,$idsPermitidos)){
     throw new RuntimeException('Plan invalido');
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit colors="true" cacheResult="false">
+    <testsuites>
+        <testsuite name="PREVERIX Dia 6">
+            <file>tests/VerificadorTest.php</file>
+            <file>tests/AuditorTest.php</file>
+            <file>tests/PlanR01Test.php</file>
+        </testsuite>
+    </testsuites>
+</phpunit>

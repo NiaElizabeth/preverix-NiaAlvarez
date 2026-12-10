@@ -21,7 +21,7 @@ require_once __DIR__ . '/services/ExtractionPersistence.php';
 function extraction_migration_ready(PDO $pdo): bool
 {
     if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql'
-        || $pdo->query('SELECT DATABASE()')->fetchColumn() !== 'preverix_dia3') {
+        || !$pdo->query('SELECT DATABASE()')->fetchColumn()) {
         return false;
     }
 
@@ -254,13 +254,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notice = 'Extracción completada. Las afirmaciones aceptadas se guardaron y los descartes quedaron registrados.';
             } catch (GeminiApiException $exception) {
                 error_log('PREVERIX extraer Gemini (' . $exception->category() . '): ' . $exception->getMessage());
-                $errors[] = 'Gemini no pudo completar la extracción (' . $exception->category() . '). ' . $exception->getMessage();
+                $errors[] = 'Gemini no pudo completar la extracción. Intenta nuevamente.';
             } catch (PDOException $exception) {
                 error_log('PREVERIX extraer persistencia: ' . $exception->getMessage());
                 $errors[] = 'No se pudo guardar el resultado. La operación se canceló; revisa la migración 004 y el registro del servidor.';
             } catch (RuntimeException | LogicException $exception) {
                 error_log('PREVERIX extraer servicio: ' . $exception->getMessage());
-                $errors[] = 'No se completó el procesamiento: ' . $exception->getMessage();
+                $errors[] = 'No se completó el procesamiento. Revisa el registro del servidor.';
             }
         }
     }

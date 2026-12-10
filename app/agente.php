@@ -239,7 +239,7 @@ if (!$referencias || array_diff($ids, array_column(
         }
 
     }catch(Throwable $ex){
-        $error=$ex->getMessage();
+        error_log("PREVERIX agente: " . $ex->getMessage()); $error="No se pudo completar la consulta. Intenta nuevamente.";
     }
 }
 

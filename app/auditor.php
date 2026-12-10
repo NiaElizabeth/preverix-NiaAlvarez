@@ -51,8 +51,9 @@ echo '<a href="'.e($url).'">Ver cargos de esta celda</a>';
 
 echo '</div><h2>Vacios y tareas correctivas</h2>';
 
-if (!$vacios && count($celdas) === 9) {
-    echo '<p>Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos</p>';
+$mensajeSinVacios = mensajeSinVaciosDetectados($celdas, $vacios);
+if ($mensajeSinVacios !== null) {
+    echo '<p>'.e($mensajeSinVacios).'</p>';
 }
 
 foreach ($vacios as $v) {

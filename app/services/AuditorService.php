@@ -1,6 +1,15 @@
 <?php
 declare(strict_types=1);
 
+function mensajeSinVaciosDetectados(array $celdas, array $vacios): ?string
+{
+    if ($vacios !== [] || count($celdas) !== 9) {
+        return null;
+    }
+
+    return 'Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos';
+}
+
 function clasificarCelda(array $c, array $evidencias): string
 {
     if (($c['estado_cobertura'] ?? '') === 'no_aplica') {
