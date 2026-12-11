@@ -1,8 +1,8 @@
-# Acta de aceptación — PREVERIX v1.0
+﻿# Acta de aceptación — PREVERIX v1.0
 
 
 
-**Fecha:** 10/12/2026
+**Fecha:** 11/12/2026
 
 
 
@@ -88,7 +88,7 @@
 
 
 
-\- 15 pruebas PHPUnit aprobadas y 43 aserciones sin fallos, según el registro de regresión.
+\- 16 pruebas PHPUnit aprobadas y 49 aserciones sin fallos, según el registro de regresión.
 
 \- Cinco ataques procesados y registrados.
 
@@ -167,3 +167,4 @@ Si tuviera que hacerlo de nuevo, haría tres cosas diferentes: generar respaldos
 
 
 PREVERIX v1.0 constituye una herramienta de apoyo a la inteligencia comercial basada en evidencias. No garantiza ventas ni solicitudes de cotización. Los cumplimientos parciales y las verificaciones pendientes quedan declarados en esta acta.
+
