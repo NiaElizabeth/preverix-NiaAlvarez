@@ -65,4 +65,4 @@ foreach ($vacios as $v) {
     echo '</article>';
 }
 
-page_end();
+page_end($id);

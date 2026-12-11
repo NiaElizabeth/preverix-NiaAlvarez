@@ -119,7 +119,7 @@ function page_start(string $title): void
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' · PREVERIX</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=22"></head><body>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=23"></head><body>';
     echo '<a class="skip-link" href="#contenido">Saltar al contenido</a>';
     echo '<div class="app-shell"><header class="site-header">';
     echo '<a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true">P</span><span>PREVERIX<small>Inteligencia comercial</small></span></a>';
@@ -131,10 +131,18 @@ function page_start(string $title): void
     echo '</nav></header><div class="app-content"><main id="contenido" class="container"><h1>' . e($title) . '</h1>';
 }
 
-function page_end(): void
+function page_end(?int $expedienteId = null): void
 {
     echo '</main><footer class="site-footer">PREVERIX · Evidencia trazable</footer></div></div>';
-    echo '<script src="assets/app.js" defer></script></body></html>';
+    if (isset($GLOBALS['pdo'])) {
+        if ($expedienteId) {
+            $_SESSION['asistente_expediente_id'] = $expedienteId;
+        }
+        $actual = $expedienteId ?? $_SESSION['asistente_expediente_id'] ?? null;
+        $agenteUrl = 'agente.php'.($actual ? '?id='.(int) $actual : '');
+        require __DIR__.'/asistente_panel.php';
+    }
+    echo '<script src="assets/app.js?v=23" defer></script></body></html>';
 }
 
 function date_is_valid(string $value): bool

@@ -98,4 +98,4 @@ foreach ($citas as $c):
 
 <p><strong>El plan no garantiza una solicitud de cotización.</strong></p>
 </article>
-<?php page_end(); ?>
+<?php page_end((int) $plan['expediente_id']); ?>

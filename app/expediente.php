@@ -393,4 +393,4 @@ if ($message !== '') {
         <?php endif; ?>
     </section>
 <?php endif; ?>
-<?php page_end(); ?>
+<?php page_end($selected ? $selectedId : null); ?>

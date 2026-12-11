@@ -31,4 +31,4 @@ foreach ($reportes as $r) {
 
 echo '<p>El plan no garantiza una solicitud de cotización.</p>';
 
-page_end();
+page_end(isset($expediente['id']) ? (int) $expediente['id'] : null);

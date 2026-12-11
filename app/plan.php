@@ -282,4 +282,4 @@ page_start('Plan estrategico R01');
 JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)) ?></pre>
 </details>
 
-<?php endif; page_end(); ?>
+<?php endif; page_end($expedienteId ?: null); ?>
