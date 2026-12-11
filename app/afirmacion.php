@@ -65,8 +65,8 @@ if ($assertionId > 0) {
     if ($current === null) {
         $errors[] = 'No se encontro la afirmacion que se desea corregir.';
     } elseif (!in_array($current['sujeto'], $subjects, true)) {
-        $current = null;
-        $errors[] = 'No se encontró un sujeto permitido para esta afirmación.';
+        // El sujeto ya pertenece a una afirmación existente y permanece inmutable al corregirla.
+        $subjects[] = $current['sujeto'];
     }
 }
 
@@ -160,6 +160,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pdo->rollBack();
                     $errors[] = 'La afirmacion ya no existe; no se guardo la correccion.';
                 } else {
+                    if ($form['estado_evidencia'] === 'corroborado_por_fuentes_independientes') {
+                        $origenes = $pdo->prepare(
+                            "SELECT COALESCE(principal.origen, f.origen)
+                             FROM afirmacion_fuente af JOIN fuente f ON f.id = af.fuente_id
+                             LEFT JOIN fuente principal ON principal.id = f.origen_principal_id
+                             WHERE af.afirmacion_id = ? AND f.es_simulada = ?
+                               AND (principal.id IS NULL OR principal.es_simulada = f.es_simulada)"
+                        );
+                        $origenes->execute([$assertionId, (int) $current['es_simulada']]);
+                        $independientes = [];
+                        foreach ($origenes->fetchAll(PDO::FETCH_COLUMN) as $origen) {
+                            $origen = rtrim(strtolower(trim((string) $origen)), '.');
+                            if (preg_match('/(?:^|\.)(?:mmg\.com|lasbambas\.com)$/D', $origen)) {
+                                $origen = 'mmg.com';
+                            }
+                            if ($origen !== '') {
+                                $independientes[$origen] = true;
+                            }
+                        }
+                        if (count($independientes) < 2) {
+                            throw new DomainException('La corroboración requiere dos orígenes independientes. Las fuentes de MMG y Las Bambas comparten origen corporativo.');
+                        }
+                    }
                     $statement = $pdo->prepare(
                         "SELECT numero_version
                          FROM afirmacion_version
@@ -247,6 +270,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: afirmacion.php?id=' . $savedId . '&saved=1', true, 303);
                 exit;
             }
+        } catch (DomainException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $errors[] = $exception->getMessage();
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

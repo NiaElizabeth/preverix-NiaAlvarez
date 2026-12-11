@@ -104,31 +104,50 @@ function find_expediente(PDO $pdo, mixed $id = null): ?array
 function page_start(string $title): void
 {
     $routes = [
-        'index.php' => 'Panel general',
-        'expediente.php' => 'Expedientes',
-        'directorio.php' => 'Directorio',
-        'detalle.php' => 'Evidencias',
-        'afirmacion.php' => 'Registrar afirmación',
-        'extraer.php' => 'Extractor Gemini',
-        'auditor.php' => 'Auditoría',
-        'agente.php' => 'Agente estratega',
-        'plan.php' => 'Planes R01',
-        'automatizacion.php' => 'Automatización',
+        'index.php' => ['Dashboard', '▦', 'turquesa'],
+        'expediente.php' => ['Expedientes', '▤', 'azul'],
+        'directorio.php' => ['Directorio', '⊞', 'esmeralda'],
+        'detalle.php' => ['Evidencias', '⌕', 'turquesa'],
+        'afirmacion.php' => ['Registrar afirmación', '✚', 'azul'],
+        'extraer.php' => ['Extractor Gemini', '◇', 'esmeralda'],
+        'auditor.php' => ['Auditoría', '▧', 'turquesa'],
+        'agente.php' => ['Agente estratega', '◈', 'azul'],
+        'plan.php' => ['Planes R01', '▱', 'esmeralda'],
+        'automatizacion.php' => ['Automatización', '↻', 'turquesa'],
     ];
     $current = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' · PREVERIX</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=23"></head><body>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=32"></head><body>';
     echo '<a class="skip-link" href="#contenido">Saltar al contenido</a>';
     echo '<div class="app-shell"><header class="site-header">';
     echo '<a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true">P</span><span>PREVERIX<small>Inteligencia comercial</small></span></a>';
     echo '<nav aria-label="Navegación principal">';
-    foreach ($routes as $url => $label) {
+    foreach ($routes as $url => [$label, $icon, $tone]) {
         $active = $url === $current || ($current === 'reporte.php' && $url === 'plan.php');
-        echo '<a href="' . e($url) . '"' . ($active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
+        echo '<a href="' . e($url) . '"' . ($active ? ' aria-current="page"' : '') . '>';
+        echo '<span aria-hidden="true" class="module-icon tone-' . e($tone) . '">' . e($icon) . '</span>';
+        echo '<span>' . e($label) . '</span></a>';
     }
-    echo '</nav></header><div class="app-content"><main id="contenido" class="container"><h1>' . e($title) . '</h1>';
+    $moduleInfo = [
+        'index.php' => ['01 / INTELIGENCIA COMERCIAL','#0d9488','Supervisa el progreso comercial y la evidencia disponible.'],
+        'expediente.php' => ['02 / INVESTIGACION','#2563eb','Define el cliente, la oferta y el objetivo comercial.'],
+        'directorio.php' => ['03 / MAPA ORGANIZACIONAL','#059669','Identifica cargos y personas respaldados por fuentes.'],
+        'detalle.php' => ['04 / TRAZABILIDAD','#b45309','Consulta las afirmaciones, sus fuentes y su vigencia.'],
+        'afirmacion.php' => ['05 / GESTION DOCUMENTAL','#4f46e5','Registra evidencias y conserva el historial de cambios.'],
+        'extraer.php' => ['06 / INTELIGENCIA ARTIFICIAL','#7c3aed','Transforma textos de fuentes registradas en afirmaciones verificables.'],
+        'auditor.php' => ['07 / CONTROL DE COBERTURA','#0891b2','Detecta vacios de evidencia en la matriz de nueve celdas.'],
+        'agente.php' => ['08 / ESTRATEGIA COMERCIAL','#be185d','Consulta recomendaciones respaldadas por la evidencia registrada.'],
+        'plan.php' => ['09 / RUTA COMERCIAL R01','#0f766e','Organiza acciones hacia una primera solicitud de cotizacion.'],
+        'automatizacion.php' => ['10 / ORQUESTACION','#c2410c','Consulta los resultados del procesamiento automatizado.'],
+        'reporte.php' => ['11 / INFORME EJECUTIVO','#4338ca','Presenta los resultados y limitaciones de la investigacion.'],
+    ];
+    [$section, $color, $description] = $moduleInfo[$current] ?? ['PREVERIX','#0d9488','Inteligencia comercial basada en evidencia.'];
+    echo '</nav></header><div class="app-content"><main id="contenido" class="container">';
+    echo '<section class="pv-module" style="--module-color:' . e($color) . '">';
+    echo '<small>' . e($section) . '</small><h1>' . e($title) . '</h1>';
+    echo '<p>' . e($description) . '</p></section>';
 }
 
 function page_end(?int $expedienteId = null): void
@@ -142,7 +161,7 @@ function page_end(?int $expedienteId = null): void
         $agenteUrl = 'agente.php'.($actual ? '?id='.(int) $actual : '');
         require __DIR__.'/asistente_panel.php';
     }
-    echo '<script src="assets/app.js?v=23" defer></script></body></html>';
+    echo '<script src="assets/app.js?v=40" defer></script></body></html>';
 }
 
 function date_is_valid(string $value): bool
@@ -182,7 +201,51 @@ function label_value(mixed $value): string {
     $map = ['confirmado_por_el_cliente'=>'Confirmado por el cliente','declarado_por_el_profesional'=>'Declarado por el profesional','corroborado_por_fuentes_independientes'=>'Corroborado por fuentes independientes','reportado_por_tercero'=>'Reportado por tercero','sugerido_por_preverix'=>'Sugerido por PREVERIX','pendiente_o_en_conflicto'=>'Pendiente o en conflicto','validado_por_el_usuario'=>'Validado por el usuario','vigente_con_evidencia'=>'Vigente con evidencia','vigencia_pendiente'=>'Vigencia pendiente','historico'=>'Histórico','vigente'=>'Vigente','hecho'=>'Hecho','experiencia'=>'Experiencia'];
     return implode(' · ', array_map(fn($v)=>$map[$v] ?? ucfirst(str_replace('_',' ',$v)), explode(' · ', (string)($value ?? 'Sin evidencia'))));
 }
-function evidence_badge(mixed $value): string {
-    $class = match($value) { 'confirmado_por_el_cliente','validado_por_el_usuario'=>'badge-confirmed', 'sugerido_por_preverix','pendiente_o_en_conflicto'=>'badge-demo', 'corroborado_por_fuentes_independientes'=>'badge-info', default=>'badge-neutral' };
+function evidence_badge(mixed $value): string
+{
+    $class = match ($value) {
+        'confirmado_por_el_cliente' => 'badge-confirmed',
+        'corroborado_por_fuentes_independientes' => 'badge-info',
+        'validado_por_el_usuario', 'declarado_por_el_profesional' => 'badge-turquoise',
+        'reportado_por_tercero' => 'badge-partial',
+        'sugerido_por_preverix' => 'badge-suggested',
+        'pendiente_o_en_conflicto' => 'badge-gap',
+        default => 'badge-neutral',
+    };
     return '<span class="badge '.$class.'">'.e(label_value($value)).'</span>';
+}
+
+function audit_tone(string $estado): string
+{
+    return match ($estado) {
+        'Con evidencia del cliente' => 'confirmed',
+        'Evidencia parcial' => 'partial',
+        'Solo sugerida' => 'suggested',
+        'Sin evidencia' => 'gap',
+        default => 'neutral',
+    };
+}
+
+function render_audit_coverage(array $celdas): void
+{
+    if (!$celdas) {
+        return;
+    }
+
+    $conteos = array_count_values(array_column($celdas, 'resultado'));
+    $estados = ['Con evidencia del cliente', 'Evidencia parcial', 'Solo sugerida', 'Sin evidencia', 'No aplica'];
+    echo '<figure class="audit-chart" aria-label="Distribución de celdas por estado">';
+    echo '<div class="audit-track" aria-hidden="true">';
+    foreach ($estados as $estado) {
+        $cantidad = $conteos[$estado] ?? 0;
+        if ($cantidad) {
+            echo '<span class="audit-' . audit_tone($estado) . '" style="--cells:' . $cantidad . '"></span>';
+        }
+    }
+    echo '</div><figcaption><ul class="audit-legend">';
+    foreach ($estados as $estado) {
+        echo '<li class="audit-' . audit_tone($estado) . '"><span class="audit-dot" aria-hidden="true"></span>';
+        echo e($estado) . ' <strong>' . ($conteos[$estado] ?? 0) . '</strong></li>';
+    }
+    echo '</ul></figcaption></figure>';
 }

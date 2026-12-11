@@ -1,0 +1,21 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 155">
+<defs>
+<linearGradient id="bg" x2="0" y2="1">
+<stop stop-color="#164e63"/>
+<stop offset="1" stop-color="#102d40"/>
+</linearGradient>
+</defs>
+<rect width="240" height="155" rx="14" fill="url(#bg)"/>
+<circle cx="180" cy="36" r="25" fill="#2dd4bf" opacity=".18"/>
+<path d="M0 110 L52 42 L90 80 L140 18 L240 118 V155 H0Z" fill="#155e75"/>
+<path d="M0 125 L70 72 L114 110 L178 58 L240 120 V155 H0Z" fill="#0f766e"/>
+<path d="M52 42 L90 80 L140 18 L178 58" fill="none" stroke="#5eead4" stroke-width="2" stroke-dasharray="5 5"/>
+<g fill="#99f6e4">
+<circle cx="52" cy="42" r="4"/>
+<circle cx="90" cy="80" r="4"/>
+<circle cx="140" cy="18" r="4"/>
+<circle cx="178" cy="58" r="4"/>
+</g>
+<text x="120" y="124" text-anchor="middle" fill="white" font-family="Arial" font-weight="bold" font-size="15" letter-spacing="3">PREVERIX</text>
+<text x="120" y="141" text-anchor="middle" fill="#99f6e4" font-family="Arial" font-size="9">Evidencia - Inteligencia - Estrategia</text>
+</svg>

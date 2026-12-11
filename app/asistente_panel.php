@@ -6,14 +6,17 @@ if (!isset($agenteUrl)) {
 ?>
 <div class="assistant" data-assistant data-endpoint="<?= e($agenteUrl) ?>" hidden>
     <button type="button" class="assistant-launch" aria-controls="assistant-panel" aria-expanded="false">
-        <span class="assistant-launch-icon" aria-hidden="true"></span>
+        <img class="assistant-avatar assistant-avatar-launch" src="assets/preverix-assistant.svg" alt="" width="28" height="28">
         <span data-assistant-launch-label>Asistente</span>
     </button>
     <aside id="assistant-panel" class="assistant-panel" aria-labelledby="assistant-title" hidden>
         <header class="assistant-header">
-            <div>
-                <h2 id="assistant-title">Asistente PREVERIX</h2>
-                <p class="assistant-context" data-assistant-context>Cargando expediente…</p>
+            <div class="assistant-identity">
+                <img class="assistant-avatar" src="assets/preverix-assistant.svg" alt="" width="42" height="42">
+                <div>
+                    <h2 id="assistant-title">Asistente PREVERIX</h2>
+                    <p class="assistant-context" data-assistant-context>Cargando expediente…</p>
+                </div>
             </div>
             <button type="button" class="assistant-close" aria-label="Cerrar asistente">×</button>
         </header>

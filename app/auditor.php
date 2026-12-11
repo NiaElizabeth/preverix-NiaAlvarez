@@ -26,16 +26,11 @@ echo '<p class="muted">'.count($celdas).' de 9 celdas evaluadas · '.count($vaci
 echo '<a class="secondary-button" href="expediente.php?id='.e($id).'">Abrir expediente</a>';
 echo '</div>';
 
+render_audit_coverage($celdas);
 echo '<div class="mapa">';
 
 foreach ($celdas as $c) {
-    $color = match($c['resultado']) {
-        'Con evidencia del cliente' => 'verde',
-        'Evidencia parcial','Solo sugerida' => 'amarillo',
-        default => 'rojo'
-    };
-
-    echo '<article class="celda '.$color.'">';
+    echo '<article class="celda audit-'.e(audit_tone($c['resultado'])).'">';
     echo '<small>'.e($c['dimension']).'</small><strong>'.e($c['celda']).'</strong>';
     echo '<span class="badge">'.e($c['resultado']).'</span>';
     echo '<p>Cargos registrados: '.e($c['cargos']).'</p>';

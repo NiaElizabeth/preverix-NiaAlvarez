@@ -106,7 +106,17 @@ if (assistant) {
 
     function message(speaker, body, fromUser = false) {
         const node = element('div', fromUser ? 'assistant-message assistant-message-user' : 'assistant-message');
-        node.append(element('span', 'assistant-speaker', speaker), element('p', 'assistant-text', body));
+        const identity = element('div', 'assistant-speaker');
+        if (!fromUser) {
+            const avatar = element('img', 'assistant-avatar');
+            avatar.src = 'assets/preverix-assistant.svg';
+            avatar.alt = '';
+            avatar.width = 22;
+            avatar.height = 22;
+            identity.append(avatar);
+        }
+        identity.append(document.createTextNode(speaker));
+        node.append(identity, element('p', 'assistant-text', body));
         return node;
     }
 
@@ -222,6 +232,13 @@ if (assistant) {
         question.value = button.dataset.question;
         question.focus();
     }));
+
+    question.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        if (event.repeat || busy || !available || !question.value.trim()) return;
+        form.requestSubmit(send);
+    });
 
     form.addEventListener('submit', async event => {
         event.preventDefault();

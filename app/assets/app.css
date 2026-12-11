@@ -228,26 +228,9 @@ summary { cursor: pointer; font-weight: 650; }
     padding: .7rem 1.05rem;
     box-shadow: 0 5px 22px #12373545;
 }
-.assistant-launch-icon {
-    display: inline-block;
-    width: 16px;
-    height: 13px;
-    border: 1.5px solid currentColor;
-    border-radius: 4px;
-    position: relative;
-}
-.assistant-launch-icon::after {
-    content: "";
-    position: absolute;
-    left: 3px;
-    bottom: -4px;
-    width: 5px;
-    height: 5px;
-    border-left: 1.5px solid;
-    border-bottom: 1.5px solid;
-    background: var(--blue);
-    transform: skewY(-35deg);
-}
+.assistant-avatar { display: block; flex: none; }
+.assistant-avatar-launch { border-radius: 8px; }
+.assistant-identity { display: flex; align-items: center; gap: .65rem; min-width: 0; }
 .assistant-panel {
     position: fixed;
     z-index: 21;
@@ -288,7 +271,7 @@ summary { cursor: pointer; font-weight: 650; }
     overflow-wrap: anywhere;
 }
 .assistant-message-user { justify-self: end; background: #dff2ed; border-color: #c8e6df; }
-.assistant-speaker { display: block; margin-bottom: .15rem; font-size: .76rem; font-weight: 700; color: var(--blue-dark); }
+.assistant-speaker { display: flex; align-items: center; gap: .35rem; margin-bottom: .15rem; font-size: .76rem; font-weight: 700; color: var(--blue-dark); }
 .assistant-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .assistant-sources { font-size: .84rem; margin: .5rem 0 0; }
 .assistant-sources ul { padding-left: 1.2rem; margin: .4rem 0 0; }
@@ -310,3 +293,608 @@ summary { cursor: pointer; font-weight: 650; }
     .assistant-launch[aria-expanded="true"] { display: none; }
 }
 @media print { .assistant { display: none !important; } }
+
+/* Identidad mineral */
+:root {
+    --mineral: #144454;
+    --intenso: #245bc0;
+    --turquesa: #087d81;
+    --jade: #137555;
+    --ambar: #9a5a0c;
+    --paper: #eff5f7;
+    --blue: #086e73;
+    --blue-dark: #07545c;
+    --line: #d7e5ea;
+}
+.site-header {
+    background: radial-gradient(ellipse at 12% 0, #215562, transparent 52%), linear-gradient(164deg, #133644, #102832 80%);
+    border-right: 1px solid #22444e;
+}
+.brand-mark {
+    background: linear-gradient(145deg, #9af4dd, #52cbbb);
+    box-shadow: 0 0 20px #62e6cf38;
+}
+nav a { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+nav [aria-current="page"] { background: linear-gradient(95deg, #285462, #1d4450); }
+.tone-turquesa { --accent: #0a7478; --wash: #e1f5f2; --edge: #abdcd5; }
+.tone-azul { --accent: #2555b7; --wash: #edf2ff; --edge: #c1d1f6; }
+.tone-esmeralda { --accent: #167253; --wash: #e6f5ec; --edge: #b5dfcd; }
+.tone-petroleo { --accent: #225a71; --wash: #e8f2f7; --edge: #b9d8e5; }
+.module-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 7px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--wash);
+}
+.site-header .module-icon { color: var(--wash); background: color-mix(in srgb, var(--accent) 55%, #183a47); }
+.dashboard-intro {
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    min-height: 152px;
+    padding: clamp(22px, 4vw, 46px);
+    background: linear-gradient(108deg, #12323f 5%, #144d62 58%, #096b64 100%);
+    box-shadow: 0 12px 26px #163f5724;
+}
+.dashboard-intro h2 { font-size: clamp(1.42rem, 3vw, 2.15rem); }
+.dashboard-intro p { margin-top: .3rem; color: #ecf8f8; }
+.dashboard-intro .primary-button { background: #c2f7e8; color: #10463d; }
+.dashboard-intro .primary-button:hover { background: #e0fff6; }
+.dashboard-landscape {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 34%;
+    pointer-events: none;
+    opacity: .62;
+    background-image: radial-gradient(circle at 74% 27%, #a6ffdf 0 2px, transparent 3px),
+      radial-gradient(circle at 57% 40%, #a6ffdf 0 1px, transparent 3px),
+      radial-gradient(circle at 87% 53%, #a6ffdf 0 2px, transparent 3px),
+      repeating-linear-gradient(90deg, #cdeffd1c 0 1px, transparent 1px 24px),
+      repeating-linear-gradient(0deg, #cdeffd1c 0 1px, transparent 1px 24px);
+    mask-image: linear-gradient(90deg, transparent, #000 43%);
+}
+.dashboard-landscape span { position: absolute; inset: 0; }
+.dashboard-landscape span:nth-child(1) { background: #9ae3f463; clip-path: polygon(0 94%, 32% 56%, 44% 65%, 59% 27%, 72% 48%, 82% 24%, 100% 51%, 100% 100%, 0 100%); }
+.dashboard-landscape span:nth-child(2) { background: linear-gradient(130deg, #32c5b76b, #216ab4); clip-path: polygon(0 100%, 38% 71%, 54% 80%, 66% 50%, 80% 66%, 91% 51%, 100% 65%, 100% 100%); }
+.dashboard-landscape span:nth-child(3) { background: #a6ffdf8a; clip-path: polygon(51% 43%, 74% 26%, 87% 53%, 100% 34%, 100% 35%, 87% 54%, 74% 27%, 51% 44%); }
+.metric {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: start;
+    align-items: center;
+    gap: .45rem .65rem;
+    background: linear-gradient(128deg, var(--wash), #fff 112%);
+    border-color: var(--edge);
+    color: var(--ink);
+}
+.metric .module-icon { width: 2.25rem; height: 2.25rem; background: #fff9; border: 1px solid var(--edge); }
+.metric-label { color: var(--accent); font-weight: 650; line-height: 1.3; }
+.metric strong { grid-column: 1 / -1; line-height: 1.12; font-size: clamp(1.8rem, 3.5vw, 2.35rem); }
+.audit-confirmed { --audit-color: #168464; --audit-ink: #145940; --audit-bg: #e7f6ed; }
+.audit-partial { --audit-color: #2e68cc; --audit-ink: #1d4a98; --audit-bg: #edf3ff; }
+.audit-suggested { --audit-color: #c48424; --audit-ink: #78500b; --audit-bg: #fff5e0; }
+.audit-gap { --audit-color: #a95743; --audit-ink: #873a2b; --audit-bg: #fdf0eb; }
+.audit-neutral { --audit-color: #8195a2; --audit-ink: #455965; --audit-bg: #edf2f4; }
+.audit-chart { margin: 0 0 1.05rem; padding: .85rem 1rem; background: #f1f7fa; border: 1px solid var(--line); border-radius: 11px; }
+.audit-track { display: flex; gap: 2px; height: .55rem; overflow: hidden; border-radius: 999px; }
+.audit-track span { min-width: 0; flex: var(--cells) 1 0; background: var(--audit-color); }
+.audit-legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .55rem 0 0; padding: 0; list-style: none; font-size: .77rem; }
+.audit-legend li { display: inline-flex; gap: .27rem; align-items: center; color: var(--audit-ink); }
+.audit-dot { display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: var(--audit-color); }
+.matrix-card[class*="audit-"], .celda[class*="audit-"] {
+    background: linear-gradient(155deg, var(--audit-bg), #fff 96%);
+    border-top: 3px solid var(--audit-color);
+    box-shadow: 0 4px 12px #173c400a;
+}
+.matrix-card .badge, .celda .badge { color: var(--audit-ink); background: var(--audit-bg); }
+.badge-turquoise { color: #14545a; background: #dff5f3; }
+.badge-partial { color: #1d4a98; background: #e8f0ff; }
+.badge-suggested { color: #78500b; background: #fff2d3; }
+.badge-gap { color: #823729; background: #fae8e2; }
+.assistant-launch { background: linear-gradient(120deg, #134455, #087f79); border-color: #69d6c3; }
+.assistant-header { background: linear-gradient(135deg, #153b4b, #20576a 65%, #146658); }
+.assistant-transcript { background: radial-gradient(ellipse at top right, #deefee 0, transparent 60%), #f0f6fa; }
+.assistant-message:not(.assistant-message-user) { border-left: 3px solid #53b5ab; }
+.assistant-message-user { background: #e3effe; border-color: #bdcff0; }
+.assistant-message-user .assistant-speaker { color: #214e9c; }
+@media (prefers-reduced-motion: no-preference) {
+    .container { animation: mineral-arrive .2s ease-out both; }
+    .assistant-panel:not([hidden]) { animation: assistant-arrive .22s ease-out both; }
+    .metric, .matrix-card, nav a, .assistant-launch { transition: background-color .16s, border-color .16s, box-shadow .16s, transform .16s; }
+    @media (hover: hover) {
+        .metric:hover, a.matrix-card:hover { transform: translateY(-2px); box-shadow: 0 9px 20px #1a455a18; }
+        .assistant-launch:hover { transform: translateY(-2px); }
+    }
+}
+@keyframes mineral-arrive { from { opacity: .72; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes assistant-arrive { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@media (max-width: 680px) {
+    nav a { gap: .4rem; }
+    nav a .module-icon { width: 1.45rem; height: 1.45rem; font-size: .85rem; }
+    .dashboard-intro { min-height: 0; }
+    .dashboard-landscape { inset-inline-start: 12%; opacity: .35; }
+    .metric { gap: .35rem .45rem; padding: .8rem; }
+    .metric .module-icon { width: 1.75rem; height: 1.75rem; }
+    .metric-label { font-size: .82rem; }
+}
+@media print { .container { animation: none !important; } }
+
+/* PREVERIX - Identidad visual global V26 */
+@media screen {
+
+    :root {
+        --ink: #173449;
+        --muted: #526b80;
+        --paper: #edf4f8;
+        --panel: #ffffff;
+        --line: #d5e3ed;
+        --blue: #087f91;
+        --blue-dark: #075968;
+        --radius: 16px;
+    }
+
+    body {
+        background: linear-gradient(135deg,
+            #edf5f9, #f3f8f7);
+    }
+
+    .container {
+        margin-top: 26px;
+    }
+
+    .container > h1 {
+        font-size: clamp(1.65rem, 3vw, 2.15rem);
+        color: #153b50;
+        padding: 20px 24px;
+        border-left: 5px solid #14b8a6;
+        border-radius: 12px;
+        background: linear-gradient(110deg,
+            #dceff7, #e3f6ef);
+        margin-bottom: 20px;
+    }
+
+    .panel, .card {
+        border: 1px solid #d5e3ed;
+        box-shadow: 0 5px 18px #153b500b;
+    }
+
+    .panel > h2,
+    .card > h2,
+    .section-heading h2 {
+        color: #164e63;
+        border-left: 4px solid #0d9488;
+        padding-left: 12px;
+    }
+
+    .form-grid {
+        align-items: start;
+        gap: 18px;
+    }
+
+    label {
+        color: #284b63;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea {
+        background: #f8fbfd;
+        border-color: #c5d8e5;
+        border-radius: 9px;
+        transition: border-color .18s,
+                    box-shadow .18s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+        border-color: #0891b2;
+        box-shadow: 0 0 0 3px #0891b21c;
+    }
+
+    .primary-button,
+    button[type="submit"] {
+        background: linear-gradient(110deg,
+            #087f91, #0d9488);
+        box-shadow: 0 3px 8px #087f9120;
+    }
+
+    .secondary-button {
+        background: #edf5ff;
+        color: #2455a5;
+        border-color: #bfd5f1;
+    }
+
+    .table-wrap {
+        border-radius: 12px;
+        border-color: #cbdde9;
+    }
+
+    th {
+        background: #dcecf5;
+        color: #194e70;
+        padding: 14px 12px;
+    }
+
+    td {
+        padding: 13px 12px;
+    }
+
+    tbody tr:nth-child(even) {
+        background: #f2f7fb;
+    }
+
+    tbody tr:hover {
+        background: #e2f4f3;
+    }
+
+    .extraction-stat {
+        background: linear-gradient(145deg,
+            #e0f2fe, #ffffff);
+        border-top: 3px solid #0891b2;
+    }
+
+    .extraction-stat strong {
+        color: #0369a1;
+    }
+
+    .extraction-item {
+        background: #f5fafc;
+        border-left: 3px solid #0d9488;
+    }
+
+    .detail-list dt {
+        color: #155e75;
+    }
+
+    .route-note {
+        background: #e0f2fe;
+        color: #075985;
+        border-radius: 8px;
+        padding: 10px 14px;
+    }
+
+    .form-hint {
+        background: #e0f2fe;
+        border-left: 3px solid #0891b2;
+        color: #155e75;
+    }
+
+    .site-header {
+        scrollbar-width: thin;
+        scrollbar-color: #42788b transparent;
+    }
+
+    .site-header::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    .site-header::-webkit-scrollbar-thumb {
+        background: #42788b;
+        border-radius: 10px;
+    }
+
+    .assistant-message {
+        border-radius: 14px;
+    }
+
+    .assistant-sources {
+        background: #edf6fc;
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    .assistant-suggestions button {
+        background: #e0f2fe;
+        color: #155e75;
+        border: 1px solid #bae6fd;
+    }
+
+    .assistant-avatar {
+        filter: drop-shadow(0 2px 3px #0891b233);
+    }
+}
+
+@media screen and (max-width: 680px) {
+    .container > h1 {
+        padding: 14px 16px;
+        font-size: 1.55rem;
+    }
+
+    .panel, .card {
+        padding: 16px;
+    }
+}
+
+
+/* PREVERIX V27 - Identidad corporativa */
+@media screen {
+    main.container > h1 {
+        background: linear-gradient(115deg,#102d40,#075985,#0d9488);
+        color: #ffffff;
+        padding: 30px 28px;
+        border-radius: 16px;
+        border-left: 6px solid #2dd4bf;
+        box-shadow: 0 8px 24px #102d4020;
+        letter-spacing: -.6px;
+    }
+
+    .panel {
+        border: 1px solid #dbe5ed;
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 5px 20px #102d400a;
+    }
+
+    .panel > h2 {
+        color: #075985;
+        border-bottom: 2px solid #e0f2fe;
+        padding-bottom: 14px;
+    }
+
+    .form-grid {
+        gap: 20px;
+        align-items: start;
+    }
+
+    input, select, textarea {
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
+    }
+
+    input:focus, select:focus, textarea:focus {
+        outline: 2px solid #14b8a6;
+        outline-offset: 2px;
+    }
+
+    .metric, .card, .extraction-stat {
+        border-top: 4px solid #0d9488;
+        border-radius: 14px;
+    }
+
+    .table-wrap {
+        border: 1px solid #dbe5ed;
+        border-radius: 12px;
+    }
+
+    th {
+        background: #102d40;
+        color: white;
+    }
+
+    tbody tr:hover {
+        background: #ecfdf5;
+    }
+
+    button {
+        border-radius: 10px;
+    }
+}
+
+/* PREVERIX V28 - Identidad lateral */
+@media screen {
+    .app-shell > aside nav::after,
+    .app-shell > .sidebar nav::after {
+        content: "";
+        display: block;
+        width: 100%;
+        aspect-ratio: 240 / 155;
+        margin: 24px auto 12px;
+        background: url("preverix-mining.svg") center / contain no-repeat;
+        border-radius: 12px;
+        flex-shrink: 0;
+    }
+}
+
+/* PREVERIX V29 - Sidebar premium */
+@media screen {
+    .app-shell > aside,
+    .app-shell > .sidebar {
+        background: linear-gradient(165deg,#101e32,#15354a 55%,#103c40) !important;
+    }
+
+    .app-shell nav::before {
+        content: "";
+        display: block;
+        width: 100%;
+        min-height: 105px;
+        margin: 4px 0 18px;
+        background: url("preverix-mining.svg") center / contain no-repeat;
+        border-radius: 12px;
+        flex-shrink: 0;
+    }
+
+    .app-shell nav::after {
+        display: none !important;
+    }
+
+    .app-shell nav a {
+        --accent: #38bdf8;
+        border-radius: 10px;
+        margin-bottom: 4px;
+        transition: background .2s, transform .2s;
+    }
+
+    .app-shell nav a:nth-of-type(2) {--accent:#818cf8;}
+    .app-shell nav a:nth-of-type(3) {--accent:#34d399;}
+    .app-shell nav a:nth-of-type(4) {--accent:#fbbf24;}
+    .app-shell nav a:nth-of-type(5) {--accent:#60a5fa;}
+    .app-shell nav a:nth-of-type(6) {--accent:#c084fc;}
+    .app-shell nav a:nth-of-type(7) {--accent:#2dd4bf;}
+    .app-shell nav a:nth-of-type(8) {--accent:#f472b6;}
+    .app-shell nav a:nth-of-type(9) {--accent:#38bdf8;}
+    .app-shell nav a:nth-of-type(10) {--accent:#fb923c;}
+
+    .app-shell nav a > span:first-child {
+        color: var(--accent) !important;
+        background: color-mix(in srgb,var(--accent) 18%,transparent) !important;
+        border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent);
+        border-radius: 9px;
+    }
+
+    .app-shell nav a:hover {
+        background: #ffffff12;
+        transform: translateX(3px);
+    }
+
+    .app-shell nav a.active,
+    .app-shell nav a[aria-current="page"] {
+        background: linear-gradient(90deg,#2563eb30,#14b8a620) !important;
+        border-left: 3px solid var(--accent);
+    }
+
+    .app-shell nav {
+        scrollbar-width: thin;
+        scrollbar-color: #397187 transparent;
+    }
+}
+
+/* PREVERIX V30 - Commercial Intelligence */
+@media screen {
+    body {
+        background: #edf2f8;
+    }
+
+    .site-header {
+        background: linear-gradient(155deg,#111c35,#18354c,#103d42) !important;
+    }
+
+    .site-header nav {
+        gap: 3px;
+    }
+
+    .site-header nav a {
+        padding: 9px 10px !important;
+        margin: 0 !important;
+        min-height: 38px;
+        border-radius: 10px;
+        font-size: 13px;
+    }
+
+    .site-header nav::before {
+        min-height: 95px;
+        margin-bottom: 10px;
+    }
+
+    .site-header nav a .module-icon {
+        background: var(--accent) !important;
+        color: #10243a !important;
+        width: 30px;
+        height: 30px;
+        border: none;
+        box-shadow: 0 3px 12px #0002;
+    }
+
+    .pv-module {
+        --module-color: #0d9488;
+        --module-dark: #10243a;
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        margin-bottom: 24px;
+        border-radius: 18px;
+        background: linear-gradient(115deg,var(--module-dark),var(--module-color));
+        color: white;
+        box-shadow: 0 10px 25px #10243a20;
+    }
+
+    .pv-module::after {
+        content: "";
+        position: absolute;
+        right: -35px;
+        top: -60px;
+        width: 210px;
+        height: 210px;
+        border: 25px solid #ffffff15;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .pv-module h1 {
+        color: white !important;
+        margin: 10px 0;
+        font-size: clamp(24px,3vw,36px);
+    }
+
+    .pv-module small {
+        color: #ffffffcc;
+        letter-spacing: 2px;
+        font-weight: 700;
+    }
+
+    .pv-module p {
+        color: #ffffffe6;
+        margin: 0;
+        max-width: 680px;
+    }
+
+    .panel {
+        border-top: 3px solid #14b8a6;
+        background: white;
+    }
+
+    .panel:nth-of-type(3n+2) {
+        border-top-color: #6366f1;
+    }
+
+    .panel:nth-of-type(3n+3) {
+        border-top-color: #d97706;
+    }
+
+    .panel:hover {
+        box-shadow: 0 8px 25px #10243a12;
+    }
+}
+
+
+/* PREVERIX V32 */
+@media screen {
+    body, input, select, textarea, button {
+        font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    }
+
+    .app-shell nav::before {
+        min-height: 85px;
+        height: 85px;
+    }
+
+    .app-shell nav a {
+        padding: 7px 10px !important;
+        min-height: 38px !important;
+    }
+
+    .brand-mark {
+        background: url("preverix-assistant.svg") center / contain no-repeat !important;
+        color: transparent !important;
+        font-size: 0 !important;
+    }
+
+    .metric {
+        background: linear-gradient(135deg,#ffffff,#e0f2fe);
+        border-top: 4px solid #0284c7;
+    }
+
+    .metric:nth-child(4n+2) {
+        background: linear-gradient(135deg,#ffffff,#ccfbf1);
+        border-top-color: #0d9488;
+    }
+
+    .metric:nth-child(4n+3) {
+        background: linear-gradient(135deg,#ffffff,#ede9fe);
+        border-top-color: #7c3aed;
+    }
+
+    .metric:nth-child(4n+4) {
+        background: linear-gradient(135deg,#ffffff,#fef3c7);
+        border-top-color: #d97706;
+    }
+
+    .metric strong {
+        font-size: 36px;
+        font-weight: 800;
+    }
+}

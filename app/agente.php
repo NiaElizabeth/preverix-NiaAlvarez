@@ -75,6 +75,7 @@ page_start('Agente estratega PREVERIX');
 <?php foreach ($historial as $turno): ?>
     <article class="panel">
         <h2><?= e($turno['pregunta']) ?></h2>
+        <div class="assistant-speaker"><img class="assistant-avatar" src="assets/preverix-assistant.svg" alt="" width="22" height="22"> PREVERIX</div>
         <p class="assistant-text"><?= e($turno['respuesta']) ?></p>
         <?php if ($turno['referencias']): ?>
             <details><summary>Fuentes verificadas</summary><ul>

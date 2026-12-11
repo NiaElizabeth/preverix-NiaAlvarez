@@ -7,7 +7,7 @@ try {
     error_log('PREVERIX extraer bootstrap: ' . $exception->getMessage());
     http_response_code(500);
     echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>PREVERIX · Error</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=21"><main class="container">';
+    echo '<link rel="stylesheet" href="assets/app.css?v=32"><main class="container">';
     echo '<h1>No se pudo abrir Extraer afirmaciones</h1><div class="notice notice-error">';
     echo 'La aplicación no pudo conectarse a la base de datos configurada. Revisa la configuración local y vuelve a intentar.';
     echo '</div></main></html>';
