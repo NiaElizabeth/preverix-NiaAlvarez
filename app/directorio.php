@@ -42,7 +42,9 @@ if ($level !== '') {
     $cargoParams['level'] = $level;
 }
 if ($onlyWithoutHolder) {
-    $conditions[] = 'NOT EXISTS (SELECT 1 FROM vinculo AS vx WHERE vx.cargo_id = c.id)';
+    $conditions[] = 'NOT EXISTS (SELECT 1 FROM vinculo AS vx WHERE vx.cargo_id = c.id
+        AND (vx.fecha_inicio IS NULL OR vx.fecha_inicio <= CURRENT_DATE)
+        AND (vx.fecha_fin IS NULL OR vx.fecha_fin >= CURRENT_DATE))';
 }
 $cargoIdentifier = '(CASE WHEN c.es_simulado = TRUE THEN c.codigo_demo ELSE CAST(c.id AS CHAR CHARACTER SET utf8mb4) END) COLLATE utf8mb4_unicode_ci';
 $cargoCandidateMatch = "
@@ -59,13 +61,19 @@ $cargoMaterializedEvidence = "(SELECT av.estado_evidencia
 $cargoLegacyEvidence = "(SELECT a.estado_evidencia FROM vista_afirmacion_actual a
     WHERE CONVERT(a.sujeto USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(COALESCE(c.codigo_demo,c.titulo_original) USING utf8mb4) COLLATE utf8mb4_unicode_ci
     ORDER BY a.id DESC LIMIT 1)";
-$cargoMaterializedValidity = "(SELECT av.vigencia
+$cargoMaterializedValidity = "(SELECT CASE
+    WHEN av.vigencia <> 'historico' AND (av.fecha_dato IS NULL
+        OR CURRENT_DATE > DATE_ADD(av.fecha_dato, INTERVAL 24 MONTH))
+    THEN 'vigencia_pendiente' ELSE av.vigencia END
     FROM extraccion_entidad ee
     JOIN afirmacion a ON a.extraccion_corrida_id = ee.extraccion_corrida_id
     JOIN vista_afirmacion_actual av ON av.id = a.id
     WHERE {$cargoCandidateMatch}
     ORDER BY av.id DESC LIMIT 1)";
-$cargoLegacyValidity = "(SELECT a.vigencia FROM vista_afirmacion_actual a
+$cargoLegacyValidity = "(SELECT CASE
+    WHEN a.vigencia <> 'historico' AND (a.fecha_dato IS NULL
+        OR CURRENT_DATE > DATE_ADD(a.fecha_dato, INTERVAL 24 MONTH))
+    THEN 'vigencia_pendiente' ELSE a.vigencia END FROM vista_afirmacion_actual a
     WHERE CONVERT(a.sujeto USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(COALESCE(c.codigo_demo,c.titulo_original) USING utf8mb4) COLLATE utf8mb4_unicode_ci
     ORDER BY a.id DESC LIMIT 1)";
 $evidenceConditions = [];
@@ -143,13 +151,19 @@ $personMaterializedEvidence = "(SELECT av.estado_evidencia
     ORDER BY av.id DESC LIMIT 1)";
 $personLegacyEvidence = "(SELECT a.estado_evidencia FROM vista_afirmacion_actual a
     WHERE CONVERT(a.sujeto USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(p.id USING utf8mb4) COLLATE utf8mb4_unicode_ci ORDER BY a.id DESC LIMIT 1)";
-$personMaterializedValidity = "(SELECT av.vigencia
+$personMaterializedValidity = "(SELECT CASE
+    WHEN av.vigencia <> 'historico' AND (av.fecha_dato IS NULL
+        OR CURRENT_DATE > DATE_ADD(av.fecha_dato, INTERVAL 24 MONTH))
+    THEN 'vigencia_pendiente' ELSE av.vigencia END
     FROM extraccion_entidad ee
     JOIN afirmacion a ON a.extraccion_corrida_id = ee.extraccion_corrida_id
     JOIN vista_afirmacion_actual av ON av.id = a.id
     WHERE {$personCandidateMatch}
     ORDER BY av.id DESC LIMIT 1)";
-$personLegacyValidity = "(SELECT a.vigencia FROM vista_afirmacion_actual a
+$personLegacyValidity = "(SELECT CASE
+    WHEN a.vigencia <> 'historico' AND (a.fecha_dato IS NULL
+        OR CURRENT_DATE > DATE_ADD(a.fecha_dato, INTERVAL 24 MONTH))
+    THEN 'vigencia_pendiente' ELSE a.vigencia END FROM vista_afirmacion_actual a
     WHERE CONVERT(a.sujeto USING utf8mb4) COLLATE utf8mb4_unicode_ci = CONVERT(p.id USING utf8mb4) COLLATE utf8mb4_unicode_ci ORDER BY a.id DESC LIMIT 1)";
 $personEvidenceConditions = [];
 if ($state !== '') {
@@ -214,7 +228,7 @@ page_start('Directorio');
         <label class="filter-check"><input type="checkbox" name="sin_cargo" value="1" <?= $onlyWithoutCargo ? 'checked' : '' ?>> Solo personas sin cargo</label>
         <button type="submit">Aplicar filtros</button><a class="secondary-button" href="directorio.php">Limpiar filtros</a>
     </form>
-    <p class="muted">Familia, nivel y «sin titular» se aplican a cargos; «sin cargo» a personas. Estado y vigencia filtran por la afirmación más reciente del sujeto.</p>
+    <p class="muted">Familia, nivel y «sin titular» se aplican a cargos; «sin cargo» a personas. Los filtros de evidencia y vigencia usan la afirmación más reciente del sujeto y el umbral de 24 meses.</p>
 </section>
 
 <section class="panel">
@@ -222,8 +236,8 @@ page_start('Directorio');
     <?php if ($cargos === []): ?>
         <p>No hay cargos que coincidan con los filtros. Prueba otros criterios.</p>
     <?php else: ?>
-        <div class="table-wrap"><table>
-            <thead><tr><th>Titulo original</th><th>Traduccion</th><th>Familia / nivel</th><th>Titular registrado</th><th>Estado / vigencia</th><th>Fuente</th></tr></thead>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Resultados del directorio"><table>
+            <thead><tr><th>Título original</th><th>Traducción</th><th>Familia / nivel</th><th>Titular registrado</th><th>Estado / vigencia</th><th>Fuente</th></tr></thead>
             <tbody><?php foreach ($cargos as $cargo): ?>
                 <tr>
                     <td><a href="detalle.php?tipo=cargo&amp;id=<?= e($cargo['id']) ?>"><?= e($cargo['titulo_original']) ?></a><br><span class="muted"><?= e($cargo['idioma']) ?></span><?php if ($cargo['codigo_demo']): ?> <span class='badge badge-demo'>Simulado</span><?php endif; ?></td>
@@ -246,7 +260,7 @@ page_start('Directorio');
     <?php if ($peopleWithoutCargo === []): ?>
         <p>No hay personas simuladas que coincidan con los filtros.</p>
     <?php else: ?>
-        <div class="table-wrap"><table>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Resultados del directorio"><table>
             <thead><tr><th>Identificador</th><th>Nombre</th><th>Vínculos y evidencia</th><th>Naturaleza / fuente</th></tr></thead>
             <tbody><?php foreach ($peopleWithoutCargo as $person): ?>
                 <tr>

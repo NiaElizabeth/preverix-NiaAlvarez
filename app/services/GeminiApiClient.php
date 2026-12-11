@@ -44,7 +44,7 @@ final class GeminiApiClient
 
     public static function fromEnvFile(string $envPath): self
     {
-        $values = self::parseEnvFile($envPath);
+        $values = self::readEnvFile($envPath);
         $apiKey = trim($values['GEMINI_API_KEY'] ?? '');
         $model = trim($values['GEMINI_MODEL'] ?? '');
 
@@ -107,7 +107,7 @@ final class GeminiApiClient
             'x-goog-api-key: ' . $this->apiKey,
         ];
 
-        [$status, $responseBody] = ($this->transport)($url, $headers, $requestBody);
+        [$status, $responseBody] = $this->send($url, $headers, $requestBody);
         if (!is_int($status) || !is_string($responseBody)) {
             throw new GeminiApiException('transport', 'El transporte Gemini devolvió una respuesta inválida.');
         }
@@ -154,7 +154,7 @@ final class GeminiApiClient
             'generationConfig'=>['temperature'=>0]
         ];
 
-        [$status,$body] = ($this->transport)(
+        [$status,$body] = $this->send(
             $url,
             [
                 'Content-Type: application/json',
@@ -164,7 +164,7 @@ final class GeminiApiClient
         );
 
         if ($status < 200 || $status >= 300) {
-            throw new RuntimeException("Gemini HTTP ".$status.": ".(json_decode($body,true)["error"]["message"]??"Error desconocido"));
+            throw $this->httpException($status, $body);
         }
 
         return json_decode($body,true,512,JSON_THROW_ON_ERROR);
@@ -216,8 +216,9 @@ final class GeminiApiClient
         return $text;
     }
 
-    private static function parseEnvFile(string $envPath): array
+    public static function readEnvFile(string $envPath): array
     {
+        $envPath = getenv('PREVERIX_ENV_FILE') ?: $envPath;
         if (!is_file($envPath) || !is_readable($envPath)) {
             throw new RuntimeException('No se puede leer el archivo .env configurado.');
         }
@@ -252,6 +253,16 @@ final class GeminiApiClient
         }
 
         return $values;
+    }
+
+    private function send(string $url, array $headers, string $body): array
+    {
+        $result = ($this->transport)($url, $headers, $body);
+        if (($result[0] ?? null) === 503) {
+            usleep(500_000);
+            return ($this->transport)($url, $headers, $body);
+        }
+        return $result;
     }
 
     private function curlTransport(string $url, array $headers, string $requestBody): array

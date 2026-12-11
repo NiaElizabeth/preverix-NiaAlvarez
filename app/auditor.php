@@ -3,27 +3,28 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 
-$id = max(1, (int) ($_GET['id'] ?? 1));
-
 require_once __DIR__.'/services/AuditorService.php';
+
+$expediente = find_expediente($pdo, $_GET['id'] ?? null);
+if (!$expediente) {
+    http_response_code(404);
+    page_start('Auditoría');
+    echo '<p class="notice notice-warning">Selecciona un expediente para consultar su auditoría.</p>';
+    echo '<a href="expediente.php">Abrir expedientes</a>';
+    page_end();
+    exit;
+}
+$id = (int) $expediente['id'];
 
 $auditoria = auditarExpediente($pdo,$id);
 $celdas = $auditoria['celdas'];
 $vacios = $auditoria['vacios'];
-page_start('Auditor y mapa de investigacion');
-
-echo '<p>Expediente '.e($id).' | Escenario de demostracion</p>';
-echo '<p>Celdas evaluadas: '.count($celdas).' de 9</p>';
-echo '<p>Vacios detectados: '.count($vacios).'</p>';
-
-echo '<style>
-.mapa{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.celda{padding:16px;border-radius:10px;border:1px solid #ddd}
-.rojo{background:#fee2e2;color:#991b1b}
-.amarillo{background:#fef3c7;color:#92400e}
-.verde{background:#dcfce7;color:#166534}
-@media(max-width:700px){.mapa{grid-template-columns:1fr}}
-</style>';
+page_start('Auditoría de investigación');
+echo '<section class="panel"><div class="section-heading">';
+echo '<div><h2>'.e($expediente['razon_social']).'</h2>';
+echo '<p class="muted">'.count($celdas).' de 9 celdas evaluadas · '.count($vacios).' vacíos</p></div>';
+echo '<a class="secondary-button" href="expediente.php?id='.e($id).'">Abrir expediente</a>';
+echo '</div>';
 
 echo '<div class="mapa">';
 
@@ -35,9 +36,8 @@ foreach ($celdas as $c) {
     };
 
     echo '<article class="celda '.$color.'">';
-    echo '<strong>'.e($c['dimension']).'</strong>';
-    echo '<p>'.e($c['celda']).'</p>';
-    echo '<p>'.e($c['resultado']).'</p>';
+    echo '<small>'.e($c['dimension']).'</small><strong>'.e($c['celda']).'</strong>';
+    echo '<span class="badge">'.e($c['resultado']).'</span>';
     echo '<p>Cargos registrados: '.e($c['cargos']).'</p>';
     echo '<p>Afirmacion vinculada: '.$c['afirmaciones'].'</p>';
     echo '<p>Cargos simulados: '.e($c['simulados']).'</p>';
@@ -49,7 +49,7 @@ echo '<a href="'.e($url).'">Ver cargos de esta celda</a>';
     echo '</article>';
 }
 
-echo '</div><h2>Vacios y tareas correctivas</h2>';
+echo '</div></section><h2>Vacíos y tareas correctivas</h2>';
 
 $mensajeSinVacios = mensajeSinVaciosDetectados($celdas, $vacios);
 if ($mensajeSinVacios !== null) {

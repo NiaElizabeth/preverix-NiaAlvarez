@@ -131,6 +131,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'La base de datos rechazo el guardado del expediente. Revisa las restricciones del esquema.';
             }
         }
+    } elseif ($action === 'advance_route') {
+        if (!$selected || $selected['ruta'] !== 'R00') {
+            $errors[] = 'Selecciona un expediente en R00 antes de avanzar.';
+        }
+        if ($errors === []) {
+            // La condición y el cambio se ejecutan juntos. El trigger conserva el historial.
+            $statement = $pdo->prepare(
+                "UPDATE expediente e JOIN organizacion o ON o.id = e.cliente_organizacion_id
+                 SET e.ruta = 'R01'
+                 WHERE e.id = ? AND e.ruta = 'R00' AND EXISTS (
+                    SELECT 1 FROM vista_afirmacion_actual a
+                    WHERE a.estado_evidencia = 'confirmado_por_el_cliente'
+                      AND a.tipo_afirmacion = 'hecho'
+                      AND a.procedencia = 'oficial_del_cliente' AND a.enlace IS NOT NULL
+                      AND a.es_simulada = 0 AND a.fuente_es_simulada = 0
+                      AND a.vigencia = 'vigente_con_evidencia'
+                      AND a.fecha_dato IS NOT NULL AND a.fecha_dato <= CURRENT_DATE
+                      AND CURRENT_DATE <= DATE_ADD(a.fecha_dato, INTERVAL 24 MONTH)
+                      AND (
+                        (a.atributo = 'canal' AND a.sujeto IN (o.razon_social, o.nombre_comercial, o.alias_espanol))
+                        OR (a.atributo = 'titulo' AND EXISTS (
+                            SELECT 1 FROM cargo c JOIN sede s ON s.id = c.sede_id
+                            WHERE s.organizacion_id = e.cliente_organizacion_id
+                              AND c.es_simulado = 0 AND c.familia IS NOT NULL AND c.nivel IS NOT NULL
+                              AND c.titulo_original = a.sujeto AND c.titulo_original = a.valor
+                        ))
+                      )
+                 )"
+            );
+            $statement->execute([$selectedId]);
+            if ($statement->rowCount() === 1) {
+                header('Location: expediente.php?id='.$selectedId.'&avance=1', true, 303);
+                exit;
+            }
+            $errors[] = 'Para avanzar se requiere un cargo pertinente o un canal oficial del cliente con evidencia vigente.';
+        }
     } elseif ($action === 'add_decision') {
         $decision = post_value('decision');
         $author = post_value('autor');
@@ -173,6 +209,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if (isset($_GET['saved'])) {
     $message = 'Expediente guardado. El esquema genera automaticamente la version y las nueve celdas pendientes.';
+}
+if (isset($_GET['avance']) && ($selected['ruta'] ?? '') === 'R01') {
+    $message = 'Ruta R01 iniciada. La solicitud formal de cotización sigue siendo el objetivo.';
 }
 if (isset($_GET['decision'])) {
     $message = 'Decision anexada al historial.';
@@ -260,10 +299,17 @@ if ($message !== '') {
         </label>
         <div class="span-2 route-note">
             <strong>Ruta:</strong> <?= e($selected['ruta'] ?? 'R00') ?>.
-            La aplicacion no permite cambiar R00 a R01: el avance R01 requiere evidencia real suficiente; los datos DEMO no habilitan ese avance.
         </div>
         <div class="span-2"><button type="submit">Guardar ficha</button></div>
     </form>
+    <?php if ($selected && $selected['ruta'] === 'R00'): ?>
+        <form method="post" class="route-actions">
+            <?php csrf_field(); ?>
+            <input type="hidden" name="action" value="advance_route">
+            <input type="hidden" name="expediente_id" value="<?= e($selectedId) ?>">
+            <button type="submit" class="secondary-button">Validar evidencia y avanzar a R01</button>
+        </form>
+    <?php endif; ?>
 </section>
 
 <section class="panel">
@@ -287,21 +333,28 @@ if ($message !== '') {
 
 <?php if ($selected !== null): ?>
     <section class="panel">
-        <h2>Matriz de investigacion</h2>
+        <div class="section-heading">
+            <h2>Matriz de investigación</h2>
+            <div>
+                <a class="secondary-button" href="auditor.php?id=<?= e($selectedId) ?>">Auditar</a>
+                <a class="primary-button" href="plan.php?id=<?= e($selectedId) ?>">Plan R01</a>
+            </div>
+        </div>
         <?php if ($cells === []): ?>
-            <p class="notice notice-warning">No se encontraron celdas. Revisa el trigger de inicializacion del expediente.</p>
+            <p class="notice notice-warning">El expediente no tiene celdas de investigación.</p>
         <?php else: ?>
-            <div class="table-wrap"><table>
-                <thead><tr><th>Nivel</th><th>Familia</th><th>Cobertura</th><th>Critica</th><th>Busqueda completada</th></tr></thead>
-                <tbody><?php foreach ($cells as $cell): ?>
-                    <tr>
-                        <td><?= e($cell['dimension']) ?></td><td><?= e($cell['celda']) ?></td>
-                        <td><?= e($cell['estado_cobertura']) ?></td>
-                        <td><?= $cell['es_critica'] ? 'Si' : 'No' ?></td>
-                        <td><?= $cell['busqueda_planificada_completada'] ? 'Si' : 'No' ?></td>
-                    </tr>
-                <?php endforeach; ?></tbody>
-            </table></div>
+            <div class="matrix-grid">
+                <?php foreach ($cells as $cell): ?>
+                    <article class="matrix-card">
+                        <small><?= e($cell['dimension']) ?></small>
+                        <strong><?= e($cell['celda']) ?></strong>
+                        <span class="badge"><?= e(label_value($cell['estado_cobertura'])) ?></span>
+                        <?php if ($cell['es_critica']): ?><span class="badge badge-demo">Crítica</span><?php endif; ?>
+                        <small><?= $cell['busqueda_planificada_completada'] ? 'Búsqueda completada' : 'Búsqueda por completar' ?></small>
+                        <a href="directorio.php?<?= e(http_build_query(['familia'=>$cell['celda'], 'nivel'=>$cell['dimension']])) ?>">Ver cargos</a>
+                    </article>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
         <?php foreach ($cells as $cell): ?>
             <?php if ($cell['es_critica'] && $cell['estado_cobertura'] === 'vacio_declarado' && $cell['busqueda_planificada_completada']): ?>

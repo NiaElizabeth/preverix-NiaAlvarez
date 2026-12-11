@@ -2,14 +2,16 @@
 declare(strict_types=1);
 require __DIR__.'/bootstrap.php';
 
-page_start('Reporte de automatizacion');
+$expediente = find_expediente($pdo, $_GET['id'] ?? null);
+page_start('Reportes de automatización');
 
-$stmt = $pdo->query(
+$stmt = $pdo->prepare(
     "SELECT * FROM reporte_automatizacion
-    WHERE expediente_id=1
+    WHERE expediente_id=?
     ORDER BY id DESC LIMIT 10"
 );
 
+$stmt->execute([$expediente['id'] ?? 0]);
 $reportes = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 echo '<h2>Resumen de vacios</h2>';
@@ -19,7 +21,7 @@ if (!$reportes) {
 }
 
 foreach ($reportes as $r) {
-    echo '<article style="padding:20px;margin:15px 0;border:1px solid #ddd;border-radius:12px">';
+    echo '<article class="panel">';
     echo '<h3>Reporte #'.e((string)$r['id']).'</h3>';
     echo '<p>Origen: '.e($r['origen']).'</p>';
     echo '<p>Fecha: '.e($r['fecha_creacion']).'</p>';

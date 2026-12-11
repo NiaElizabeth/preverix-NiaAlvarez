@@ -6,7 +6,7 @@ if (-not (Test-Path "$destination\config.php")) { throw 'No se encontro app/conf
 if (-not (Test-Path "$source\bootstrap.php")) { throw 'No se encontro app/bootstrap.php en el ZIP extraido.' }
 if (-not (Test-Path $php)) { throw 'No se encontro PHP de XAMPP.' }
 Write-Host 'Verificando PHP antes de copiar...' -ForegroundColor Cyan
-Get-ChildItem $source -Filter '*.php' -File | ForEach-Object {
+Get-ChildItem $source -Filter '*.php' -File -Recurse | Where-Object { $_.Name -ne 'config.php' } | ForEach-Object {
     & $php -l $_.FullName
     if ($LASTEXITCODE -ne 0) { throw "PHP invalido: $($_.Name). No se copio nada." }
 }
@@ -20,5 +20,15 @@ New-Item -ItemType Directory -Path (Join-Path $destination 'assets') -Force | Ou
 Get-ChildItem (Join-Path $source 'assets') -File | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $destination 'assets') -Force
 }
-Write-Host 'OK: Pantallas PHP, CSS y JS actualizados. MySQL y config.php intactos.' -ForegroundColor Green
-Start-Process 'http://localhost/preverix-dia3/app/directorio.php'
+$services = Join-Path $destination 'services'
+New-Item -ItemType Directory -Path $services -Force | Out-Null
+Get-ChildItem (Join-Path $source 'services') -Filter '*.php' -File | ForEach-Object {
+    Copy-Item $_.FullName $services -Force
+}
+$prompts = Join-Path (Split-Path $destination) 'prompts'
+New-Item -ItemType Directory -Path $prompts -Force | Out-Null
+Get-ChildItem (Join-Path $PSScriptRoot 'prompts') -Filter '*.md' -File | ForEach-Object {
+    Copy-Item $_.FullName $prompts -Force
+}
+Write-Host 'OK: pantallas, servicios, recursos y prompts actualizados. MySQL y config.php intactos.' -ForegroundColor Green
+Start-Process 'http://localhost/preverix-dia3/app/'

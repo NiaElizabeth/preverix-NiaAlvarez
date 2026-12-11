@@ -95,7 +95,7 @@
                                          "url":  "http://127.0.0.1:8085/api_resumen.php",
                                          "sendBody":  true,
                                          "specifyBody":  "json",
-                                         "jsonBody":  "={{ JSON.stringify({\n  resumen: JSON.parse(\n    $json.candidates[0].content.parts[0].text\n  ).lineas.map(x =\u003e x.replace(/[\\r\\n]+/g, \" \").trim()).join(\"\\n\")\n}) }}",
+                                         "jsonBody":  "={{ JSON.stringify({\n  expediente_id: $('Consultar auditor').first().json.expediente_id,\n  resumen: JSON.parse(\n    $json.candidates[0].content.parts[0].text\n  ).lineas.map(x =\u003e x.replace(/[\\r\\n]+/g, \" \").trim()).join(\"\\n\")\n}) }}",
                                          "options":  {
 
                                                      }

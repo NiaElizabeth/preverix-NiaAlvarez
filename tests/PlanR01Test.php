@@ -20,14 +20,19 @@ final class PlanR01Test extends TestCase
         $proposal['plan_r01'][0]['afirmaciones_citadas'] = [];
 
         self::assertFalse(PlanR01Validator::validate($proposal, self::ALLOWED_IDS));
+
+        $proposal['plan_r01'][0]['afirmaciones_citadas'] = [999];
+        self::assertFalse(PlanR01Validator::validate($proposal, self::ALLOWED_IDS));
     }
 
     public function testRejectsMixingRelevanceAndConfidenceValues(): void
     {
         $proposal = $this->proposal();
         $proposal['plan_r01'][0]['pertinencia'] = 'pendiente_o_en_conflicto';
-        $proposal['plan_r01'][0]['confianza'] = 'alta';
+        self::assertFalse(PlanR01Validator::validate($proposal, self::ALLOWED_IDS));
 
+        $proposal = $this->proposal();
+        $proposal['plan_r01'][0]['confianza'] = 'alta';
         self::assertFalse(PlanR01Validator::validate($proposal, self::ALLOWED_IDS));
     }
 

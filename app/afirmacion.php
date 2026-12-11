@@ -99,10 +99,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($sourceId === false || !in_array((int) $sourceId, $sourceIds, true)) {
         $errors[] = 'Selecciona una fuente existente; la fuente es obligatoria.';
     }
+    $procedencias = [
+        'confirmado_por_el_cliente' => 'oficial_del_cliente',
+        'declarado_por_el_profesional' => 'declaracion_del_profesional',
+        'reportado_por_tercero' => 'tercero',
+    ];
     foreach ($sourceRows as $src) {
-        if ((int) $src['id'] === (int) $sourceId
-            && ((bool) $src['es_simulada'] !== str_starts_with($form['sujeto'], 'DEMO-'))) {
+        if ((int) $src['id'] !== (int) $sourceId) {
+            continue;
+        }
+        if ((bool) $src['es_simulada'] !== str_starts_with($form['sujeto'], 'DEMO-')) {
             $errors[] = 'La identificación del sujeto debe corresponder a la naturaleza de la fuente.';
+        }
+        $procedencia = $procedencias[$form['estado_evidencia']] ?? null;
+        $estadoLegadoDemo = (bool) $src['es_simulada']
+            && $src['procedencia'] === null
+            && $form['estado_evidencia'] === ($current['estado_evidencia'] ?? null);
+        if ($procedencia !== null && $src['procedencia'] !== $procedencia && !$estadoLegadoDemo) {
+            $errors[] = 'El estado seleccionado requiere una fuente con la procedencia correspondiente.';
+        }
+        if ($form['vigencia'] === 'vigente_con_evidencia' && $src['fecha_dato'] === null) {
+            $errors[] = 'Una fuente sin fecha del dato requiere vigencia pendiente o histórica.';
         }
     }
     if (!in_array($form['sujeto'], $subjects, true)) {
@@ -116,12 +133,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($form['texto_literal'] === '') {
         $errors[] = 'La cita literal es obligatoria.';
     }
-    if (!in_array($form['estado_evidencia'], $states, true)) {
-        if ($form['estado_evidencia'] === 'corroborado') {
-            $errors[] = 'No se permite marcar corroborado: el esquema solo vincula una fuente por afirmacion y no demuestra independencia.';
-        } else {
-            $errors[] = 'El estado de evidencia no esta soportado por el esquema.';
-        }
+    if ($form['estado_evidencia'] === 'corroborado_por_fuentes_independientes'
+        && ($current === null || $form['atributo'] !== $current['atributo'] || $form['valor'] !== $current['valor'])) {
+        $errors[] = 'Para corroborar, conserva el dato respaldado por los dos orígenes. Registra un dato distinto por separado.';
+    } elseif (!in_array($form['estado_evidencia'], $states, true)) {
+        $errors[] = 'El estado de evidencia no está soportado por el esquema.';
     }
     if (!in_array($form['vigencia'], $validities, true)) {
         $errors[] = 'La vigencia no esta soportada por el esquema.';

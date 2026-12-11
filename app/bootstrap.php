@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 session_start();
 
-$configPath = __DIR__ . '/config.php';
+$configPath = getenv('PREVERIX_CONFIG_FILE') ?: __DIR__ . '/config.php';
 if (!is_file($configPath)) {
     http_response_code(500);
     exit('Falta app/config.php. Copia app/config.example.php y configura la conexion local.');
@@ -29,11 +29,20 @@ $dsn = sprintf(
     $db['charset']
 );
 
-$pdo = new PDO($dsn, $db['username'], $db['password'], [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    PDO::ATTR_EMULATE_PREPARES => false,
-]);
+try {
+    $pdo = new PDO($dsn, $db['username'], $db['password'], [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+} catch (PDOException $exception) {
+    error_log('PREVERIX: conexión a la base de datos fallida.');
+    http_response_code(503);
+    page_start('Base de datos no disponible');
+    render_errors(['Comprueba la conexión a MariaDB y vuelve a intentar.']);
+    page_end();
+    exit;
+}
 
 function e(mixed $value): string
 {
@@ -76,23 +85,55 @@ function render_errors(array $errors): void
     echo '</ul></div>';
 }
 
+function find_expediente(PDO $pdo, mixed $id = null): ?array
+{
+    $sql = 'SELECT exp.*, org.razon_social FROM expediente exp
+        JOIN organizacion org ON org.id = exp.cliente_organizacion_id';
+    if ($id === null) {
+        return $pdo->query($sql.' ORDER BY exp.id LIMIT 1')->fetch() ?: null;
+    }
+    $expedienteId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($expedienteId === false) {
+        return null;
+    }
+    $stmt = $pdo->prepare($sql.' WHERE exp.id = ?');
+    $stmt->execute([$expedienteId]);
+    return $stmt->fetch() ?: null;
+}
+
 function page_start(string $title): void
 {
+    $routes = [
+        'index.php' => 'Panel general',
+        'expediente.php' => 'Expedientes',
+        'directorio.php' => 'Directorio',
+        'detalle.php' => 'Evidencias',
+        'afirmacion.php' => 'Registrar afirmación',
+        'extraer.php' => 'Extractor Gemini',
+        'auditor.php' => 'Auditoría',
+        'agente.php' => 'Agente estratega',
+        'plan.php' => 'Planes R01',
+        'automatizacion.php' => 'Automatización',
+    ];
+    $current = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8">';
     echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . e($title) . ' · PREVERIX</title>';
-    echo '<link rel="stylesheet" href="assets/app.css?v=21"></head><body>';
-    echo '<header class="site-header"><a class="brand" href="index.php"><span class="brand-mark">P</span><span>PREVERIX<small>Inteligencia comercial · Evidencias</small></span></a>';
-    echo '<nav aria-label="Navegacion principal">';
-    echo '<a href="expediente.php">Expediente</a><a href="directorio.php">Directorio</a>';
-    echo '<a href="agente.php">Agente estratega</a><a href="auditor.php">Auditor</a><a href="plan.php">Plan R01</a><a href="automatizacion.php">Automatizacion</a><a href="extraer.php">Extraer afirmaciones</a>';
-    echo '<a href="detalle.php">Detalle con evidencia</a><a href="afirmacion.php">Afirmaciones</a>';
-    echo '</nav></header><main class="container"><h1>' . e($title) . '</h1>';
+    echo '<link rel="stylesheet" href="assets/app.css?v=22"></head><body>';
+    echo '<a class="skip-link" href="#contenido">Saltar al contenido</a>';
+    echo '<div class="app-shell"><header class="site-header">';
+    echo '<a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true">P</span><span>PREVERIX<small>Inteligencia comercial</small></span></a>';
+    echo '<nav aria-label="Navegación principal">';
+    foreach ($routes as $url => $label) {
+        $active = $url === $current || ($current === 'reporte.php' && $url === 'plan.php');
+        echo '<a href="' . e($url) . '"' . ($active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
+    }
+    echo '</nav></header><div class="app-content"><main id="contenido" class="container"><h1>' . e($title) . '</h1>';
 }
 
 function page_end(): void
 {
-    echo '</main><footer class="site-footer">PREVERIX · evidencia trazable · sin contacto automatico</footer>';
+    echo '</main><footer class="site-footer">PREVERIX · Evidencia trazable</footer></div></div>';
     echo '<script src="assets/app.js" defer></script></body></html>';
 }
 

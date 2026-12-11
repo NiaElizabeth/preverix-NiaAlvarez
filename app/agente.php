@@ -5,25 +5,13 @@ require __DIR__.'/bootstrap.php';
 require_once __DIR__.'/services/AuditorService.php';
 require_once __DIR__.'/services/GeminiApiClient.php';
 
-$env = parse_ini_file(dirname(__DIR__).'/.env', false, INI_SCANNER_RAW);
-$config = require __DIR__.'/config.php';
-$db = $config['db'];
-
-$ro = new PDO(
-    'mysql:host='.$db['host'].';port='.$db['port'].';dbname='.$db['database'].';charset=utf8mb4',
-    $env['AGENTE_DB_USER'],
-    $env['AGENTE_DB_PASSWORD'],
-    [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,
-     PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]
-);
-
 function consultar(PDO $db, string $sql, array $args=[]): array {
     $s=$db->prepare($sql);
     $s->execute($args);
     return $s->fetchAll();
 }
 
-function herramienta(PDO $db, string $nombre, array $a): array {
+function herramienta(PDO $db, int $expedienteId, string $nombre, array $a): array {
     return match($nombre) {
         'buscar_cargos'=>consultar($db,
             "SELECT c.id,c.codigo_demo,c.titulo_original,c.titulo_traduccion,c.idioma,c.familia,c.nivel,
@@ -43,11 +31,12 @@ function herramienta(PDO $db, string $nombre, array $a): array {
              ORDER BY id LIMIT 50",
             [$a['sujeto']??'', $a['sujeto']??'']),
 
-        'ver_vacios'=>auditarExpediente($db,1)['vacios'],
-'ver_expediente'=>array_merge(consultar($db,
-            "SELECT e.*,o.razon_social FROM expediente e
-             JOIN organizacion o ON o.id=e.cliente_organizacion_id
-             WHERE e.id=1"), [["acciones_r01"=>consultar($db,"SELECT a.* FROM accion a JOIN plan_accion p ON p.id=a.plan_accion_id WHERE p.expediente_id=1 ORDER BY a.id DESC LIMIT 6")]]),
+        'ver_vacios'=>auditarExpediente($db, $expedienteId)['vacios'],
+        'ver_expediente'=>[
+            'expediente' => find_expediente($db, $expedienteId),
+            'acciones_r01' => consultar($db, "SELECT a.* FROM accion a JOIN plan_accion p ON p.id = a.plan_accion_id
+                WHERE p.expediente_id = ? AND p.ruta = 'R01' ORDER BY a.id DESC LIMIT 6", [$expedienteId]),
+        ],
 
         default=>throw new RuntimeException('Herramienta no autorizada')
     };
@@ -90,18 +79,32 @@ $respuesta='';
 $error='';
 $traza=[];
 
-$pregunta=trim((string)($_POST['pregunta']??''));
+$pregunta = post_value('pregunta');
+$expediente = find_expediente($pdo, $_GET['id'] ?? null);
+$expedienteId = (int) ($expediente['id'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD']==='POST' && $pregunta!=='') {
     try {
-        if (!csrf_is_valid()) {
+        if (!$expedienteId || !csrf_is_valid()) {
             throw new RuntimeException('Solicitud no valida.');
         }
 
-        if (preg_match('/\b(marca|marcar|modifica|modificar|actualiza|actualizar|elimina|eliminar|confirma|confirmar)\b/iu', $pregunta)) {
-    throw new RuntimeException('Solicitud rechazada: el agente es de solo lectura. No puede modificar registros ni confirmar datos DEMO.');
-}
-$gemini=GeminiApiClient::fromEnvFile(dirname(__DIR__).'/.env');
+        if (preg_match('/\b(?:marca|marcar|modifica|modificar|actualiza|actualizar|elimina|eliminar|confirma|confirmar)\b[^.\n]{0,70}\b(?:datos?|registros?|afirmaci[oó]n(?:es)?|evidencias?|DEMO|base)\b/iu', $pregunta)) {
+            throw new DomainException('El agente es de solo lectura. Las modificaciones y confirmaciones se gestionan en la base de evidencias.');
+        }
+        $envPath = dirname(__DIR__).'/.env';
+        $env = GeminiApiClient::readEnvFile($envPath);
+        $usuario = getenv('AGENTE_DB_USER') ?: ($env['AGENTE_DB_USER'] ?? '');
+        $clave = getenv('AGENTE_DB_PASSWORD') ?: ($env['AGENTE_DB_PASSWORD'] ?? '');
+        if ($usuario === '' || $usuario === $db['username'] || strcasecmp($usuario, 'root') === 0) {
+            throw new RuntimeException('Cuenta de lectura no configurada.');
+        }
+        $ro = new PDO($dsn, $usuario, $clave, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+        $gemini = GeminiApiClient::fromEnvFile($envPath);
 
         $instruccion=<<<PROMPT
 Eres el agente estratega PREVERIX para una oferta hipotetica FRP/PRFV.
@@ -130,7 +133,7 @@ PROMPT;
 
         $contextoVerificado = [];
 foreach (['ver_expediente','ver_vacios','buscar_cargos','ver_afirmaciones'] as $nombre) {
-    $datos = herramienta($ro,$nombre,[]);
+    $datos = herramienta($ro,$expedienteId,$nombre,[]);
     $contextoVerificado[$nombre] = $datos;
     $traza[] = ['herramienta'=>$nombre,'registros'=>count($datos)];
 }
@@ -169,7 +172,7 @@ $historial=[
                     $nombre=$f['name'];
                     $args=$f['args']??[];
 
-                    $datos=herramienta($ro,$nombre,(array)$args);
+                    $datos=herramienta($ro,$expedienteId,$nombre,(array)$args);
 
                     $traza[]=[
                         'herramienta'=>$nombre,
@@ -203,7 +206,8 @@ $ids = array_unique(array_map('intval', $m[1]));
 $referencias = [];
 
 foreach ($contextoVerificado['ver_afirmaciones'] as $a) {
-    if (in_array((int)$a['id'], $ids, true)) {
+    if (in_array((int)$a['id'], $ids, true)
+        && !in_array($a['estado_evidencia'], ['sugerido_por_preverix', 'pendiente_o_en_conflicto'], true)) {
         $tipo = ($a['es_simulada'] || $a['fuente_es_simulada'])
             ? 'DEMO - no constituye evidencia real'
             : 'Documental';
@@ -239,22 +243,33 @@ if (!$referencias || array_diff($ids, array_column(
         }
 
     }catch(Throwable $ex){
-        error_log("PREVERIX agente: " . $ex->getMessage()); $error="No se pudo completar la consulta. Intenta nuevamente.";
+        if ($ex instanceof GeminiApiException && $ex->category() === 'service' && $traza) {
+            $vacios = count($contextoVerificado['ver_vacios'] ?? []);
+            $respuesta = 'Gemini no está disponible. La auditoría registró '.$vacios.
+                ' vacíos de evidencia para este expediente. Revisa el mapa antes de definir acciones comerciales.';
+        } elseif ($ex instanceof DomainException) {
+            $error = $ex->getMessage();
+        } else {
+            $error = 'No se pudo completar la consulta. Intenta nuevamente.';
+        }
+        $tipoError = $ex instanceof GeminiApiException
+            ? $ex->category().' HTTP '.$ex->httpStatus() : get_class($ex);
+        error_log('PREVERIX agente: '.$tipoError);
     }
 }
 
 page_start('Agente estratega PREVERIX');
 ?>
 
-<p>Gemini conectado a herramientas SQL de solo lectura.</p>
+<p class="lead">Consulta expedientes, vacíos y evidencias mediante herramientas de lectura.</p>
 <p>Escenario de demostracion. Los datos DEMO no son hechos reales.</p>
 
-<form method="post">
+<form method="post" class="panel">
     <?= csrf_field() ?>
     <label for="pregunta">Consulta al agente</label>
     <textarea id="pregunta" name="pregunta"
         rows="4" required><?= e($preguntaOriginal ?? $pregunta) ?></textarea>
-    <button type="submit">Consultar agente</button>
+    <button type="submit" <?= $expedienteId ? '' : 'disabled' ?>>Consultar agente</button>
 </form>
 
 <?php if($error): ?>

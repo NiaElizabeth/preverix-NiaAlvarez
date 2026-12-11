@@ -9,8 +9,27 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit(json_encode(['error'=>'Solo POST']));
 }
 
+$token = getenv('PREVERIX_N8N_TOKEN');
+$authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
+if ($token ? !hash_equals('Bearer '.$token, $authorization) : !$local) {
+    http_response_code(403);
+    exit(json_encode(['error'=>'Escritura no autorizada']));
+}
+
+$contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
+if ($contentType !== 'application/json') {
+    http_response_code(415);
+    exit(json_encode(['error'=>'Se requiere application/json']));
+}
+
 $datos = json_decode(file_get_contents('php://input'),true);
 $resumen = $datos['resumen'] ?? null;
+$expediente = find_expediente($pdo, $datos['expediente_id'] ?? null);
+if (!$expediente) {
+    http_response_code(404);
+    exit(json_encode(['error'=>'Expediente no encontrado']));
+}
 
 if (!is_string($resumen) ||
     trim($resumen)==='' ||
@@ -23,10 +42,10 @@ try {
     $stmt = $pdo->prepare(
         "INSERT INTO reporte_automatizacion
         (expediente_id, origen, resumen)
-        VALUES (1, 'n8n', ?)"
+        VALUES (?, 'n8n', ?)"
     );
 
-    $stmt->execute([trim($resumen)]);
+    $stmt->execute([$expediente['id'], trim($resumen)]);
 
     echo json_encode([
         'ok'=>true,

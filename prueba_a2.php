@@ -9,27 +9,32 @@ try {
 
     echo "Vacios iniciales: ".$antes['total_vacios'].PHP_EOL;
 
+    if ($antes['vacios'] !== []) {
+        $stmt = $pdo->prepare(
+            "UPDATE celda_matriz SET estado_cobertura='no_aplica', afirmacion_id=NULL
+             WHERE expediente_id=1 AND id=?"
+        );
+        $stmt->execute([$antes['vacios'][0]['id']]);
+
+        $despues = auditarExpediente($pdo, 1);
+        echo "Vacíos después de excluir una celda: ".$despues['total_vacios'].PHP_EOL;
+        if ($despues['total_vacios'] !== $antes['total_vacios'] - 1) {
+            throw new RuntimeException('La celda excluida siguió contando como vacío.');
+        }
+    }
+
     $pdo->exec("UPDATE celda_matriz
-        SET estado_cobertura='no_aplica'
-        WHERE expediente_id=1
-        ORDER BY id LIMIT 1");
-
-    $despues = auditarExpediente($pdo,1);
-
-    echo "Estado: ".$despues['celdas'][0]['resultado'].PHP_EOL;
-    echo "Vacios despues: ".$despues['total_vacios'].PHP_EOL;
-
-    $pdo->exec("UPDATE celda_matriz
-        SET estado_cobertura='no_aplica'
+        SET estado_cobertura='no_aplica', afirmacion_id=NULL
         WHERE expediente_id=1");
 
     $final = auditarExpediente($pdo,1);
 
     echo "Vacios finales: ".$final['total_vacios'].PHP_EOL;
 
-    if ($final['total_vacios'] === 0) {
-        echo "Sin vacíos detectados en las fuentes registradas; esto no prueba que no existan otros cargos".PHP_EOL;
+    if ($final['total_vacios'] !== 0) {
+        throw new RuntimeException('Se contaron vacíos fuera del alcance.');
     }
+    echo mensajeSinVaciosDetectados($final['celdas'], $final['vacios']).PHP_EOL;
 
 } finally {
     $pdo->rollBack();

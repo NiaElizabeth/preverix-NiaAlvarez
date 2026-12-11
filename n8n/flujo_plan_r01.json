@@ -1,0 +1,215 @@
+{
+  "name": "PREVERIX - Plan R01 por MCP",
+  "id": "PreverixR01Mcp01",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6aae8150-d841-442d-adeb-978381e68fc6",
+      "name": "Inicio manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{json: {expediente_id: 1}}];"
+      },
+      "id": "a25b6279-623f-41b6-b430-4d996d1d8a5a",
+      "name": "Seleccionar expediente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "serverTransport": "httpStreamable",
+        "endpointUrl": "http://127.0.0.1:8086/mcp",
+        "authentication": "none",
+        "tool": {
+          "__rl": true,
+          "value": "resumen_expediente",
+          "mode": "id"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { expediente_id: $('Seleccionar expediente').first().json.expediente_id } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "2ea7920c-09d4-4a34-afa8-5a03cd7118c2",
+      "name": "Consultar expediente",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "serverTransport": "httpStreamable",
+        "endpointUrl": "http://127.0.0.1:8086/mcp",
+        "authentication": "none",
+        "tool": {
+          "__rl": true,
+          "value": "consultar_directorio",
+          "mode": "id"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { expediente_id: $('Seleccionar expediente').first().json.expediente_id } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "90ae1822-631f-467b-89e7-6bc9356546df",
+      "name": "Consultar directorio",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "serverTransport": "httpStreamable",
+        "endpointUrl": "http://127.0.0.1:8086/mcp",
+        "authentication": "none",
+        "tool": {
+          "__rl": true,
+          "value": "consultar_respaldos_r01",
+          "mode": "id"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { expediente_id: $('Seleccionar expediente').first().json.expediente_id } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "346c015c-c3e0-46a9-beea-f3236db1d83b",
+      "name": "Consultar respaldos",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "serverTransport": "httpStreamable",
+        "endpointUrl": "http://127.0.0.1:8086/mcp",
+        "authentication": "none",
+        "tool": {
+          "__rl": true,
+          "value": "ver_vacios",
+          "mode": "id"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ { expediente_id: $('Seleccionar expediente').first().json.expediente_id } }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "8ead7ab5-6beb-4793-aa2c-30ba9cb360fa",
+      "name": "Consultar auditoría",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function result(name, lista = false) {\n  const output = $(name).first().json;\n  if (output.structuredContent) return output.structuredContent.result ?? output.structuredContent;\n  const textos = (output.content ?? []).filter(c => c.type === 'text').map(c => c.text);\n  if (lista) return textos.flat();\n  if (textos.length === 1 && textos[0] && typeof textos[0] === 'object') return textos[0];\n  throw new Error('Respuesta MCP sin estructura: ' + name);\n}\n\nconst expediente = result('Consultar expediente');\nconst directorio = result('Consultar directorio', true);\nconst respaldos = result('Consultar respaldos', true);\nconst vacios = result('Consultar auditoría', true);\nif (!expediente.id || ![directorio, respaldos, vacios].every(Array.isArray)) {\n  throw new Error('Contrato MCP inválido');\n}\nconst advertencia = 'El plan no garantiza una solicitud de cotización.';\nconst relacion = {\n  relacion_compra: 'compra',\n  relacion_especificacion_tecnica: 'especificación técnica',\n  relacion_recepcion: 'recepción',\n};\nconst pasos = [];\nfunction agregar(accion, cargo, canal, pertinencia, evidencias) {\n  pasos.push({\n    paso: pasos.length + 1, accion, cargo_acudir: cargo, canal, pertinencia,\n    confianza: [...new Set(evidencias.map(a => a.estado_evidencia))].join(' · '),\n    afirmaciones: evidencias.map(a => ({\n      id: a.id, fuente_id: a.fuente_id, enlace: a.enlace,\n      fecha_dato: a.fecha_dato, fecha_consulta: a.fecha_consulta,\n      estado_evidencia: a.estado_evidencia, tipo_respaldo: a.tipo_respaldo,\n    })),\n  });\n}\n\nconst canales = respaldos.filter(a => a.tipo_respaldo === 'canal_oficial');\nfor (const canal of new Map(canales.map(a => [a.valor, a])).values()) {\n  agregar('Revisar manualmente los requisitos publicados del canal oficial.',\n    null, canal.valor, 'Registro y calificación del proveedor', [canal]);\n}\nfor (const cargo of directorio) {\n  const evidencias = respaldos.filter(a => a.cargo_id !== null && String(a.cargo_id) === String(cargo.id));\n  const existencia = evidencias.find(a => a.tipo_respaldo === 'existencia_area_interes');\n  const funcion = existencia && evidencias.find(a => relacion[a.tipo_respaldo] && a.id !== existencia.id);\n  if (!funcion) continue;\n  agregar('Verificar manualmente el procedimiento aplicable a la oferta FRP/PRFV.',\n    cargo.titulo_original, 'Por verificar en fuentes institucionales',\n    'Relación documentada con ' + relacion[funcion.tipo_respaldo], [existencia, funcion]);\n}\n\nconst causa = pasos.length ? null :\n  'No hay un canal oficial vigente ni un cargo con afirmaciones distintas sobre existencia y función.';\nconst salida = {\n  expediente_id: expediente.id, ruta_actual: expediente.ruta, estado: causa ? 'parcial' : 'propuesto',\n  causa, pasos, tareas_correctivas: vacios.map(c => ({\n    celda: c.celda, dimension: c.dimension, resultado: c.resultado, tarea: c.tarea,\n  })), advertencia,\n};\nconst esc = s => String(s ?? '').replace(/[&<>\"']/g, c =>\n  ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '\"':'&quot;', \"'\":'&#39;' })[c]);\nconst filas = pasos.map(p => '<tr><td>' + p.paso + '. ' + esc(p.accion) + '</td><td>' +\n  esc([p.cargo_acudir, p.canal].filter(Boolean).join(' · ')) + '</td><td>' +\n  esc(p.pertinencia) + '</td><td>' + esc(p.confianza.replaceAll('_', ' ')) + '</td><td>' +\n  p.afirmaciones.map(a => '#' + a.id + ' · ' + esc(a.enlace) +\n    ' · Dato ' + esc(a.fecha_dato) + ' · Consulta ' + esc(a.fecha_consulta)).join('<br>') +\n  '</td></tr>').join('');\nconst html = '<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">' +\n  '<title>PREVERIX · Plan R01</title><style>@page{size:A4;margin:12mm}body{font:15px system-ui;color:#162b32;margin:2rem auto;max-width:1000px;padding:0 1rem}table{border-collapse:collapse;width:100%}td,th{padding:.4rem;border:1px solid #c8d6d6;text-align:left;overflow-wrap:anywhere}th{background:#edf4f4}th:nth-child(4){width:15%;white-space:nowrap}tr{break-inside:avoid}@media print{body{margin:0;padding:0;font-size:10pt}}</style>' +\n  '<h1>PREVERIX · Plan R01</h1><p>Expediente ' + expediente.id + ' · ' + esc(expediente.cliente) +\n  ' · Ruta actual ' + esc(expediente.ruta) + '</p><p>' + esc(expediente.oferta) + '</p>' +\n  (causa ? '<p><strong>Resultado parcial.</strong> ' + esc(causa) + '</p>' :\n  '<table><thead><tr><th>Acción manual</th><th>Cargo o canal</th><th>Pertinencia</th><th>Confianza</th><th>Fuentes</th></tr></thead><tbody>' + filas + '</tbody></table>') +\n  '<h2>Tareas correctivas</h2><ul>' + salida.tareas_correctivas.map(c =>\n    '<li>' + esc(c.dimension + ' · ' + c.celda + ' · ' + c.tarea) + '</li>').join('') +\n  '</ul><p><strong>' + esc(advertencia) + '</strong></p></html>';\nreturn [{ json: salida, binary: { reporte: {\n  data: Buffer.from(html, 'utf8').toString('base64'), mimeType: 'text/html',\n  fileName: 'PREVERIX-R01-' + expediente.id + '.html', fileExtension: 'html',\n} } }];"
+      },
+      "id": "08175f9f-387a-4182-b032-8d870a40f009",
+      "name": "Generar Plan R01",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Inicio manual": {
+      "main": [
+        [
+          {
+            "node": "Seleccionar expediente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seleccionar expediente": {
+      "main": [
+        [
+          {
+            "node": "Consultar expediente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar expediente": {
+      "main": [
+        [
+          {
+            "node": "Consultar directorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar directorio": {
+      "main": [
+        [
+          {
+            "node": "Consultar respaldos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar respaldos": {
+      "main": [
+        [
+          {
+            "node": "Consultar auditoría",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar auditoría": {
+      "main": [
+        [
+          {
+            "node": "Generar Plan R01",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

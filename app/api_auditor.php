@@ -5,13 +5,18 @@ require_once __DIR__.'/services/AuditorService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-$r = auditarExpediente($pdo,1);
+$expediente = find_expediente($pdo, $_GET['id'] ?? null);
+if (!$expediente) {
+    http_response_code(404);
+    exit(json_encode(['error' => 'Expediente no encontrado']));
+}
+$r = auditarExpediente($pdo, (int) $expediente['id']);
 $r['escenario'] = 'DEMO';
 $r['advertencia'] = 'El plan no garantiza una solicitud de cotización.';
 
-if ($r['total_vacios'] === 0) {
-    $r['mensaje'] = 'Sin vacíos detectados';
-    error_log($r['mensaje']);
+$mensaje = mensajeSinVaciosDetectados($r['celdas'], $r['vacios']);
+if ($mensaje !== null) {
+    $r['mensaje'] = $mensaje;
 }
 
 echo json_encode($r,JSON_UNESCAPED_UNICODE);

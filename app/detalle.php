@@ -9,7 +9,7 @@ $errors = [];
 $entity = null;
 $subject = '';
 $entityIdentifier = '';
-$entityTitle = 'Detalle con evidencia';
+$entityTitle = 'Base de evidencias';
 
 if ($type === 'cargo' && ctype_digit($id)) {
     $statement = $pdo->prepare(
@@ -122,6 +122,40 @@ if ($type === 'persona' && $entity !== null) {
 
 page_start($entityTitle);
 render_errors($errors);
+if ($type === '' && $id === ''):
+    $recientes = $pdo->query(
+        'SELECT id, sujeto, atributo, valor, estado_evidencia, es_simulada, fuente_es_simulada,
+            codigo_demo, enlace, fecha_dato, fecha_consulta,
+            CASE WHEN fecha_dato IS NULL OR CURRENT_DATE > DATE_ADD(fecha_dato, INTERVAL 24 MONTH)
+                THEN CONCAT(vigencia, " · Vigencia pendiente") ELSE vigencia END AS vigencia_mostrada
+         FROM vista_afirmacion_actual ORDER BY id DESC LIMIT 50'
+    )->fetchAll();
+    ?>
+    <section class="panel">
+        <div class="section-heading">
+            <h2>Afirmaciones recientes</h2>
+            <a class="primary-button" href="afirmacion.php">Registrar afirmación</a>
+        </div>
+        <?php if (!$recientes): ?><p>Aún no hay afirmaciones registradas.</p><?php endif; ?>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Afirmaciones recientes">
+            <table>
+                <thead><tr><th>Afirmación</th><th>Evidencia</th><th>Vigencia</th><th>Fuente</th><th>Acción</th></tr></thead>
+                <tbody><?php foreach ($recientes as $fila): ?>
+                    <tr>
+                        <td><strong><?= e($fila['sujeto']) ?></strong><br><?= e($fila['atributo'].' · '.$fila['valor']) ?></td>
+                        <td><?= evidence_badge($fila['estado_evidencia']) ?>
+                            <?php if ($fila['es_simulada'] || $fila['fuente_es_simulada']): ?><span class="badge badge-demo">DEMO</span><?php endif; ?></td>
+                        <td><?= e(label_value($fila['vigencia_mostrada'])) ?></td>
+                        <td><?php if ($fila['enlace']): ?><a href="<?= e($fila['enlace']) ?>" rel="noreferrer">Abrir fuente</a>
+                            <?php else: ?><?= e($fila['codigo_demo']) ?><?php endif; ?>
+                            <br><small>Dato <?= e($fila['fecha_dato'] ?? 'sin fecha') ?> · consulta <?= e($fila['fecha_consulta']) ?></small></td>
+                        <td><a href="afirmacion.php?id=<?= e($fila['id']) ?>">Corregir #<?= e($fila['id']) ?></a></td>
+                    </tr>
+                <?php endforeach; ?></tbody>
+            </table>
+        </div>
+    </section>
+<?php endif;
 if ($entity !== null && $type === 'cargo'): ?>
     <section class="panel">
         <h2>Datos del cargo</h2><?php if ($entity['es_simulado']): ?><span class="badge badge-demo">Simulado</span><?php endif; ?>

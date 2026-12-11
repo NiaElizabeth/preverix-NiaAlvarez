@@ -6,7 +6,7 @@ from mcp.server.fastmcp import FastMCP
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-mcp = FastMCP("PREVERIX")
+mcp = FastMCP("PREVERIX", host="127.0.0.1", port=8086, stateless_http=True, json_response=True)
 
 
 def conectar():
@@ -23,7 +23,8 @@ def conectar():
         database=os.environ["MCP_DB_NAME"],
         charset="utf8mb4",
         cursorclass=pymysql.cursors.DictCursor,
-        connect_timeout=5
+        connect_timeout=5,
+        init_command="SET SESSION TRANSACTION READ ONLY"
     )
 
 
@@ -205,19 +206,94 @@ def ver_afirmaciones(codigo: str) -> list[dict]:
 
 
 @mcp.tool()
-def ver_vacios() -> list[dict]:
-    """Consulta los vacios del auditor determinista PREVERIX."""
+def resumen_expediente(expediente_id: int) -> dict:
+    """Devuelve el expediente y su última decisión."""
+    filas = consultar("""
+        SELECT e.id, e.oferta, e.objetivo, e.ruta, e.estado, o.razon_social AS cliente,
+               (SELECT d.decision FROM expediente_decision d WHERE d.expediente_id=e.id
+                ORDER BY d.fecha DESC, d.id DESC LIMIT 1) AS ultima_decision
+        FROM expediente e JOIN organizacion o ON o.id=e.cliente_organizacion_id
+        WHERE e.id=%s
+    """, (expediente_id,))
+    if not filas:
+        raise ValueError("Expediente no encontrado")
+    return filas[0]
+
+
+@mcp.tool()
+def consultar_directorio(expediente_id: int) -> list[dict]:
+    """Devuelve los cargos reales clasificados en sedes del cliente del expediente."""
+    return consultar("""
+        SELECT c.id, c.titulo_original, c.familia, c.nivel, c.idioma,
+               f.enlace, f.fecha_dato, f.fecha_consulta
+        FROM expediente e JOIN sede s ON s.organizacion_id=e.cliente_organizacion_id
+        JOIN cargo c ON c.sede_id=s.id JOIN fuente f ON f.id=c.fuente_id
+        WHERE e.id=%s AND c.es_simulado=0 AND f.es_simulada=0
+          AND c.familia IS NOT NULL AND c.nivel IS NOT NULL
+        ORDER BY c.id
+    """, (expediente_id,))
+
+
+@mcp.tool()
+def consultar_respaldos_r01(expediente_id: int) -> list[dict]:
+    """Consulta respaldos funcionales explícitos y canales oficiales vigentes del expediente."""
+    return consultar("""
+        SELECT DISTINCT base.cargo_id, base.tipo_respaldo, v.id, v.fuente_id,
+               v.enlace, v.fecha_dato, v.fecha_consulta, v.estado_evidencia, v.valor
+        FROM (
+            SELECT a.cargo_id, aa.tipo_respaldo, aa.afirmacion_id, c.titulo_original
+            FROM plan_accion p JOIN accion a ON a.plan_accion_id=p.id
+            JOIN accion_afirmacion aa ON aa.accion_id=a.id
+            JOIN cargo c ON c.id=a.cargo_id JOIN sede s ON s.id=c.sede_id
+            JOIN expediente e ON e.id=p.expediente_id AND e.cliente_organizacion_id=s.organizacion_id
+            WHERE p.expediente_id=%s AND aa.tipo_respaldo IN (
+                'existencia_area_interes', 'relacion_compra',
+                'relacion_especificacion_tecnica', 'relacion_recepcion'
+            )
+            UNION ALL
+            SELECT NULL, 'canal_oficial', v.id, NULL
+            FROM expediente e JOIN organizacion o ON o.id=e.cliente_organizacion_id
+            JOIN vista_afirmacion_actual v ON v.sujeto IN (o.razon_social,o.nombre_comercial,o.alias_espanol)
+            WHERE e.id=%s AND v.atributo='canal' AND v.procedencia='oficial_del_cliente'
+              AND v.estado_evidencia='confirmado_por_el_cliente'
+        ) base JOIN vista_afirmacion_actual v ON v.id=base.afirmacion_id
+        WHERE v.es_simulada=0 AND v.fuente_es_simulada=0 AND v.enlace REGEXP '^https?://'
+          AND (base.tipo_respaldo='canal_oficial' OR (
+              BINARY v.sujeto=BINARY base.titulo_original AND (
+                  (base.tipo_respaldo='existencia_area_interes'
+                   AND v.atributo='titulo' AND BINARY v.valor=BINARY base.titulo_original)
+                  OR (base.tipo_respaldo<>'existencia_area_interes' AND v.atributo='funcion')
+              )
+          ))
+          AND v.tipo_afirmacion='hecho' AND v.vigencia='vigente_con_evidencia'
+          AND v.fecha_dato <= CURRENT_DATE AND CURRENT_DATE <= DATE_ADD(v.fecha_dato, INTERVAL 24 MONTH)
+          AND v.estado_evidencia IN ('confirmado_por_el_cliente','corroborado_por_fuentes_independientes')
+        ORDER BY v.id, base.cargo_id, base.tipo_respaldo
+    """, (expediente_id, expediente_id))
+
+
+@mcp.tool()
+def ver_vacios(expediente_id: int | None = None) -> list[dict]:
+    """Consulta los vacíos y tareas correctivas del auditor determinista."""
     import json
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
     from urllib.request import urlopen
 
-    with urlopen(
-        "http://127.0.0.1:8085/api_auditor.php",
-        timeout=15
-    ) as respuesta:
+    url = os.getenv("PREVERIX_AUDITOR_URL", "http://127.0.0.1:8085/api_auditor.php")
+    if expediente_id is not None:
+        partes = urlsplit(url)
+        parametros = dict(parse_qsl(partes.query))
+        parametros["id"] = str(expediente_id)
+        url = urlunsplit(partes._replace(query=urlencode(parametros)))
+    with urlopen(url, timeout=15) as respuesta:
         datos = json.load(respuesta)
-
     return datos["vacios"]
 
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--http", action="store_true", help="Habilita MCP HTTP en 127.0.0.1:8086")
+    args = parser.parse_args()
+    mcp.run(transport="streamable-http" if args.http else "stdio")

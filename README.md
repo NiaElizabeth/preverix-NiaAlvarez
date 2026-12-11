@@ -1,11 +1,21 @@
-# PREVERIX — Nia Alvarez · Entrega Día 3
+# PREVERIX — Nia Alvarez
 
 **Ingeniería de Sistemas · UNDC · Inteligencia Artificial · 2026-II**
 **Caso:** proveedor de rejillas, plataformas y tuberías FRP/PRFV que estudia a **Minera Las Bambas** para planificar su entrada comercial. La RFQ futura es un objetivo, no una compra ni una solicitud recibida.
 
+## Ejecutar la aplicación
+
+Configura PHP 8.2 o superior con PDO MySQL, cURL y mbstring, y MariaDB. Abre `app/index.php` para consultar el panel general. El expediente enlaza su auditoría y su Plan R01. Desde **Planes guardados**, abre el reporte y elige **Imprimir / Guardar PDF**. La vista de impresión usa A4 y el reporte consulta las acciones y citas guardadas en SQL. El mapa muestra la auditoría al momento de abrir el reporte.
+
+Para Gemini y el agente, configura `PREVERIX_ENV_FILE` en el proceso PHP con la ruta absoluta de un archivo privado basado en `.env.example`. El agente requiere una cuenta SQL distinta, con permisos SELECT sobre las tablas y vistas que consulta. Para MCP consulta [su guía local](mcp/README.md).
+
+Importa `n8n/flujo_auditoria.json`, ajusta las dos URL locales a la instalación y asigna al nodo Gemini una credencial HTTP Header Auth con nombre de encabezado `x-goog-api-key`. El flujo se ejecuta manualmente. La API de escritura de resúmenes acepta JSON desde localhost. Si configuras `PREVERIX_N8N_TOKEN` en PHP, añade una credencial de encabezado `Authorization: Bearer …` al nodo que guarda el reporte.
+
+El [flujo del Plan R01 por MCP](n8n/flujo_plan_r01.json) se ejecuta localmente y entrega el plan y su reporte imprimible. Consulta el [arranque de MCP](mcp/README.md#plan-r01-en-n8n) y el [procedimiento de actualización para Alwaysdata](docs/despliegue.md#actualización-de-la-aplicación-en-alwaysdata).
+
 ## Alcance exacto del Día 3
 
-Aplicación **PHP 8 + MySQL/MariaDB (XAMPP)**, HTML, CSS y JavaScript **sin frameworks** y sin IA en ejecución. Cuatro pantallas:
+La entrega del Día 3 cubría cuatro pantallas en PHP y MySQL/MariaDB:
 
 | Pantalla | Dirección | Qué se comprueba |
 | --- | --- | --- |
@@ -25,11 +35,11 @@ Los registros identificados `DEMO-` son **ficticios** y no representan personal,
 5. Abrir `http://localhost/preverix-dia3/app/`.
 6. Consultar `database/verificar.sql` desde phpMyAdmin o el cliente MySQL y revisar los resultados.
 
-**Instalación manual:** importar `database/schema.sql` (crea `preverix_dia3`) y `database/seed.sql` en ese orden; copiar la carpeta `app/` a `C:\xampp\htdocs\preverix-dia3\app`; copiar `app/config.example.php` como `app/config.php` y completar la conexión local. **Nunca publicar `config.php`.**
+**Instalación manual:** importar `database/schema.sql`, `database/seed.sql`, las migraciones 004 a 007 en orden y `database/seed_dia4.sql` sobre `preverix_dia3`. Copiar las carpetas `app/` y `prompts/` a `C:\xampp\htdocs\preverix-dia3`; copiar `app/config.example.php` como `app/config.php` y completar la conexión local. **Nunca publicar `config.php`.**
 
 ## Actualización SEGURA para la instalación que ya funciona
 
-Desde el ZIP extraído: `powershell -ExecutionPolicy Bypass -File .\ACTUALIZAR.ps1`. Este script **no ejecuta SQL ni borra la base**, revisa sintaxis PHP, guarda respaldo de la aplicación fuera de `htdocs`, copia PHP/CSS/JS y mantiene `app/config.php`. Abrir la app y presionar `Ctrl+F5`.
+Desde el ZIP extraído: `powershell -ExecutionPolicy Bypass -File .\ACTUALIZAR.ps1`. Este script **no ejecuta SQL ni borra la base**, revisa sintaxis PHP, guarda respaldo de la aplicación fuera de `htdocs`, copia pantallas, servicios, recursos y prompts, y mantiene `app/config.php`. Abrir la app y presionar `Ctrl+F5`.
 
 > No volver a ejecutar `INSTALAR.ps1` ni importar el seed sobre la base que ya funciona. Si se hicieron correcciones de datos desde P4, reimportar el seed puede alterar su demostración.
 

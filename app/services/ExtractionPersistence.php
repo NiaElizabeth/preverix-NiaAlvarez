@@ -211,7 +211,7 @@ final class ExtractionPersistence
             'run_id' => $runId,
             'entity_type' => $type,
             'candidate' => $claim['candidato_original'],
-            'is_vacant' => (bool) $candidate['es_vacante'],
+            'is_vacant' => (int) $candidate['es_vacante'],
         ]);
         return (int) $pdo->lastInsertId();
     }

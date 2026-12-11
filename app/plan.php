@@ -3,6 +3,14 @@ declare(strict_types=1);
 require __DIR__.'/bootstrap.php';
 require_once __DIR__.'/services/PlanR01Validator.php';
 
+require_once __DIR__.'/services/AuditorService.php';
+$expediente = find_expediente($pdo, $_GET['id'] ?? null);
+$expedienteId = (int) ($expediente['id'] ?? 0);
+$planUrl = 'plan.php?id='.$expedienteId;
+$error = '';
+$mensaje = $_SESSION['plan_flash'][$expedienteId] ?? '';
+unset($_SESSION['plan_flash'][$expedienteId]);
+
 $advertencia='El plan no garantiza una solicitud de cotización.';
 
 $acciones=[
@@ -16,9 +24,10 @@ $acciones=[
 
 $evidencias = $pdo->query(
     "SELECT id,sujeto,atributo,valor,estado_evidencia,
-     vigencia,es_simulada,enlace,fecha_dato,fecha_consulta
+     vigencia,es_simulada,fuente_es_simulada,enlace,fecha_dato,fecha_consulta
      FROM vista_afirmacion_actual
-     WHERE id IN (26,27,13,28,7,8)"
+     WHERE estado_evidencia NOT IN ('sugerido_por_preverix', 'pendiente_o_en_conflicto')
+     ORDER BY id DESC LIMIT 60"
 )->fetchAll(PDO::FETCH_ASSOC);
 
 $idsPermitidos = array_map('intval',array_column($evidencias,'id'));
@@ -31,26 +40,13 @@ foreach($acciones as $i=>$a){
         'cargo_o_canal'=>'Por verificar: '.$a[0],
         'pertinencia'=>'alta',
         'confianza'=>'pendiente_o_en_conflicto',
-        'afirmaciones_citadas'=>[([26,27,13,28,7,26][$i])],
+        'afirmaciones_citadas'=>[],
         'es_verificacion'=>true,
         'simulado'=>true
     ];
 }
 
-$q=$pdo->query(
-    "SELECT m.id,m.dimension,m.celda
-     FROM celda_matriz m
-     LEFT JOIN vista_afirmacion_actual a ON a.id=m.afirmacion_id
-     WHERE m.expediente_id=1 AND
-     (a.id IS NULL OR a.estado_evidencia<>'confirmado_por_el_cliente'
-     OR a.es_simulada=1 OR a.fuente_es_simulada=1
-     OR a.procedencia<>'oficial_del_cliente'
-     OR a.vigencia<>'vigente_con_evidencia'
-     OR a.fecha_dato IS NULL
-     OR CURRENT_DATE>DATE_ADD(a.fecha_dato,INTERVAL 24 MONTH))"
-);
-
-$vacios=$q->fetchAll(PDO::FETCH_ASSOC);
+$vacios = $expedienteId ? auditarExpediente($pdo, $expedienteId)['vacios'] : [];
 
 $propuesta=[
     'plan_r01'=>$plan,
@@ -98,7 +94,15 @@ $schema=[
     'required'=>['plan_r01']
 ];
 
-if(isset($_GET['generar'])){
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!$expedienteId || !csrf_is_valid())) {
+    http_response_code(403);
+    page_start('Plan estratégico R01');
+    render_errors(['Solicitud inválida. Vuelve a abrir el formulario.']);
+    page_end();
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_value('accion') === 'generar') {
     try{
         $gemini=GeminiApiClient::fromEnvFile(
             dirname(__DIR__).'/.env'
@@ -112,56 +116,51 @@ if(isset($_GET['generar'])){
             $schema
         );
 
-        $texto=$r['candidates'][0]['content']['parts'][0]['text']??'';
+        $texto = GeminiApiClient::candidateText($r);
 
         $resultado=json_decode(
             $texto,true,512,JSON_THROW_ON_ERROR
         );
 
         $candidato=$propuesta;
-        $candidato['plan_r01']=$resultado['plan_r01'];
+        $candidato['plan_r01'] = $resultado['plan_r01'] ?? null;
 
         if(!PlanR01Validator::validate($candidato,$idsPermitidos)){
             throw new RuntimeException('Gemini produjo un plan invalido.');
         }
 
-        $_SESSION['propuesta_gemini']=$candidato;
+        $_SESSION['propuesta_gemini'][$expedienteId]=$candidato;
 
-        header('Location: plan.php');
+        header('Location: '.$planUrl, true, 303);
         exit;
 
     }catch(Throwable $ex){
-        http_response_code(422);
-        exit('No se genero el plan: '.e($ex->getMessage()));
+        $tipoError = $ex instanceof GeminiApiException
+            ? $ex->category().' HTTP '.$ex->httpStatus() : get_class($ex);
+        error_log('PREVERIX plan Gemini: '.$tipoError);
+        $error = 'Gemini no devolvió una propuesta válida. Puedes continuar con el plan base.';
     }
 }
 
-if(isset($_SESSION['propuesta_gemini']) && !PlanR01Validator::validate($_SESSION['propuesta_gemini'],$idsPermitidos)){unset($_SESSION['propuesta_gemini']);}
-    if(isset($_SESSION['propuesta_gemini'])){
-    $propuesta=$_SESSION['propuesta_gemini'];
+if(isset($_SESSION['propuesta_gemini'][$expedienteId]) && !PlanR01Validator::validate($_SESSION['propuesta_gemini'][$expedienteId],$idsPermitidos)){unset($_SESSION['propuesta_gemini'][$expedienteId]);}
+    if(isset($_SESSION['propuesta_gemini'][$expedienteId])){
+    $propuesta=$_SESSION['propuesta_gemini'][$expedienteId];
     $propuesta['vacios_que_limitan_el_plan']=$vacios;
     $plan=$propuesta['plan_r01'];
 }
 
-if(!PlanR01Validator::validate($propuesta,$idsPermitidos)){
-    throw new RuntimeException('Plan invalido');
-}
-
-$mensaje='';
-
-if($_SERVER['REQUEST_METHOD']==='POST'){
-    if(!csrf_is_valid()){
-        throw new RuntimeException('Solicitud invalida');
-    }
-
-        $pdo->beginTransaction();
-
+$firma = hash('sha256', json_encode($plan, JSON_THROW_ON_ERROR));
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_value('accion') === 'aceptar') {
     try {
+        if (!hash_equals($firma, post_value('propuesta'))) {
+            throw new DomainException('La propuesta cambió. Revísala antes de aceptar.');
+        }
+        $pdo->beginTransaction();
         $q=$pdo->prepare(
             "INSERT INTO plan_accion (expediente_id,ruta)
              VALUES (?,?)"
         );
-        $q->execute([1,'R01']);
+        $q->execute([$expedienteId,'R01']);
 
         $planId=(int)$pdo->lastInsertId();
 
@@ -171,6 +170,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
              VALUES (?,?,?,?,?,?)"
         );
 
+        $cita=$pdo->prepare(
+            "INSERT INTO accion_afirmacion
+             (accion_id,afirmacion_id,tipo_respaldo)
+             VALUES (?,?,'contexto_verificacion')"
+        );
         foreach($propuesta['plan_r01'] as $a){
             $q->execute([
                 $planId,
@@ -181,11 +185,6 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 'pendiente'
             ]);
             $accionId=(int)$pdo->lastInsertId();
-            $cita=$pdo->prepare(
-                "INSERT INTO accion_afirmacion
-                 (accion_id,afirmacion_id,tipo_respaldo)
-                 VALUES (?,?,'contexto_verificacion')"
-            );
             foreach(array_unique($a['afirmaciones_citadas']) as $idCita){
                 $cita->execute([$accionId,$idCita]);
             }
@@ -193,30 +192,47 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 
         $pdo->commit();
 
-        $_SESSION['plan_r01_id']=$planId;
+        $_SESSION['plan_flash'][$expedienteId] = 'Plan R01 guardado. Estado inicial pendiente.';
+        header('Location: '.$planUrl, true, 303);
+        exit;
 
     }catch(Throwable $ex){
         if($pdo->inTransaction()){
             $pdo->rollBack();
         }
-        throw $ex;
+        error_log('PREVERIX guardar plan: '.get_class($ex));
+        $error = $ex instanceof DomainException ? $ex->getMessage() : 'No se pudo guardar el plan.';
     }
-
-    $_SESSION['plan_r01_aceptado']=$propuesta;
-    $_SESSION['plan_r01_estado']='pendiente';
-    $mensaje='Plan R01 aceptado. Estado: pendiente.';
 }
+
+$consulta = $pdo->prepare("SELECT id, generada_en FROM plan_accion
+    WHERE expediente_id = ? AND ruta = 'R01' ORDER BY id DESC");
+$consulta->execute([$expedienteId]);
+$guardados = $consulta->fetchAll();
 
 page_start('Plan estrategico R01');
 ?>
 
-<p>Propuesta de verificacion. Escenario DEMO.</p><p><a href="plan.php?generar=1">Generar plan con Gemini</a></p><?php if(isset($_SESSION["propuesta_gemini"])): ?><p><strong>Propuesta generada por Gemini y validada por PHP.</strong></p><?php endif; ?>
+<?php if (!$expedienteId): ?>
+    <p class="notice notice-warning">Para preparar un plan, <a href="expediente.php">selecciona un expediente</a>.</p>
+<?php else: ?>
+<p class="lead"><?= e($expediente['razon_social']) ?> · Propuesta de verificación DEMO</p>
+<?php render_errors($error ? [$error] : []); ?>
+<section class="panel">
+<div class="section-heading">
+    <h2><?= isset($_SESSION['propuesta_gemini'][$expedienteId]) ? 'Propuesta validada de Gemini' : 'Plan base de verificación' ?></h2>
+    <form method="post">
+        <?php csrf_field(); ?>
+        <input type="hidden" name="accion" value="generar">
+        <button type="submit">Generar con Gemini</button>
+    </form>
+</div>
 
 <?php if($mensaje): ?>
     <p><strong><?= e($mensaje) ?></strong></p>
 <?php endif; ?>
 
-<table>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Acciones propuestas"><table>
 <thead>
 <tr>
 <th>Paso</th>
@@ -233,37 +249,37 @@ page_start('Plan estrategico R01');
 <td><?= e($a['accion']) ?></td>
 <td><?= e($a['cargo_o_canal']) ?></td>
 <td><?= e($a['pertinencia']) ?></td>
-<td><?= e($a['confianza']) ?></td><td><?= e(implode(", ",$a['afirmaciones_citadas'])) ?></td>
+<td><?= e(label_value($a['confianza'])) ?></td><td><?= e($a['afirmaciones_citadas'] ? implode(', ', $a['afirmaciones_citadas']) : 'Por verificar') ?></td>
 </tr>
 <?php endforeach; ?>
 </tbody>
-</table>
+</table></div>
 
-<h2>Vacios que limitan el plan</h2>
-
-<?php foreach($vacios as $v): ?>
-<p><?= e($v['dimension'].' - '.$v['celda']) ?></p>
-<?php endforeach; ?>
-
-<p><?= e($advertencia) ?></p>
-
+<p class="notice notice-warning"><?= e($advertencia) ?></p>
 <form method="post">
-    <?= csrf_field() ?>
-    <button type="submit">Aceptar plan</button>
+    <?php csrf_field(); ?>
+    <input type="hidden" name="accion" value="aceptar">
+    <input type="hidden" name="propuesta" value="<?= e($firma) ?>">
+    <button type="submit">Aceptar y guardar plan</button>
 </form>
-
-<?php if (!empty($_SESSION['plan_r01_id'])): ?>
-<p>
-<a href="reporte.php" target="_blank"
-style="display:inline-block;background:#2563eb;color:white;padding:12px 20px;border-radius:6px;text-decoration:none;">
-Exportar reporte PDF
-</a>
-</p>
-<?php endif; ?>
+</section>
+<section class="panel">
+    <h2>Vacíos que limitan el plan</h2>
+    <ul><?php foreach ($vacios as $v): ?><li><?= e($v['dimension'].' · '.$v['celda']) ?></li><?php endforeach; ?></ul>
+    <a href="auditor.php?id=<?= e($expedienteId) ?>">Abrir auditoría del expediente</a>
+</section>
+<section class="panel">
+    <h2>Planes guardados</h2>
+    <?php if (!$guardados): ?><p>Aún no hay planes R01 guardados.</p><?php endif; ?>
+    <ul><?php foreach ($guardados as $guardado): ?>
+        <li><a href="reporte.php?plan=<?= e($guardado['id']) ?>">Reporte R01 #<?= e($guardado['id']) ?></a>
+            · <?= e($guardado['generada_en']) ?></li>
+    <?php endforeach; ?></ul>
+</section>
 <details>
 <summary>Ver JSON validado</summary>
 <pre><?= e(json_encode($propuesta,
 JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)) ?></pre>
 </details>
 
-<?php page_end(); ?>
+<?php endif; page_end(); ?>
